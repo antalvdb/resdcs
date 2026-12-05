@@ -1,8 +1,9 @@
 # Re-imagined Sloot Digital Coding System (resdcs)
 
-An implementation of the video coder sketched in the 2006 blog post
-["Not compression"](https://jansloot.telcomsoft.nl/Sources-1/More/CaptainCosmos/Not_Compression.htm):
-*compression with a shared resource*. Encoder and decoder both hold a large
+An implementation of the video coder sketched in my 2006 blog post
+["The Sloot Digital Coding System is not about compression"](https://jansloot.telcomsoft.nl/Sources-1/More/CaptainCosmos/Not_Compression.htm).
+
+The idea is *compression with a shared resource*. Encoder and decoder both hold a large
 store of snippets; a movie is reduced to a **key**, a list of numbers that
 point into that store.
 
@@ -106,10 +107,76 @@ Three minutes of Tears of Steel (4,321 frames), empty store:
 Wider reuse shrinks the store and pays for it in picture quality, roughly in
 proportion: it is a second quality dial next to `--target-bytes`, not a free
 saving. Its one advantage is that it works below JPEG's floor, where
-`--target-bytes` cannot go. All reuse here is still within one film. The
-three components of a frame are reused independently, so a reused frame can
+`--target-bytes` cannot go. All reuse here is within one film; for reuse across films see the next
+section. The three components of a frame are reused independently, so a reused frame can
 mix components from different moments; PSNR counts that error but not how it
 looks.
+
+## Reuse across films
+
+Three films encoded one after another into one store at the default 5 KB:
+Tears of Steel, then [Sintel](https://durian.blender.org/) (Blender
+Foundation, CC-BY, animation, 14 min 48 s), then
+[Payload](https://commons.wikimedia.org/wiki/File:Payload.webm) (Stuart
+Willis, CC BY-SA 3.0, live action, 17 min 56 s).
+
+| | Frames | New video snippets, film alone | New video snippets, added to the shared store | Video snippets taken from earlier films |
+|---|---|---|---|---|
+| Tears of Steel | 17,620 | 44,093 | 44,093 | (first) |
+| Sintel | 21,312 | 51,827 | 51,827 | 0 |
+| Payload | 25,823 | 53,152 | 53,152 | 0 |
+
+With default settings no film reused a single video snippet from another;
+the only thing shared was the one silence snippet. The store grows by the
+full size of each film (245 + 291 + 310 MB = 846 MB for 45 minutes).
+
+Stretching the criterion with `--min-psnr 25` does produce sharing: 5.6% of
+Sintel's video references then point at Tears of Steel snippets. But 93% of
+those are near-black frames, and the store ends up 0.1 MB smaller than
+when Sintel is encoded alone with the same setting (145.1 against 145.2 MB):
+snippets from the other film merely replace reuse that Sintel already found
+within itself.
+
+How far would the criterion have to stretch? For one frame per second of
+each film, the best available Tears of Steel snippet (best of the 16 with
+the most similar thumbnails) reproduces a colour component this well:
+
+| A Tears of Steel snippet is at least this good | Sintel, non-black components | Payload, non-black components |
+|---|---|---|
+| 30 dB | 0.1% | 1.7% |
+| 25 dB | 2.2% | 14.6% |
+| 22 dB | 9.0% | 29.3% |
+| 20 dB | 20.9% | 41.6% |
+| 18 dB | 36.4% | 65.4% |
+| 16 dB | 66.7% | 89.8% |
+| 14 dB | 90.7% | 99.7% |
+
+The typical best match is 17 dB for Sintel and 19 dB for Payload. At that
+level the stand-in shares only the rough distribution of light and dark with
+the frame it replaces; it is a different picture. Substantial sharing
+between films therefore starts only where the result is no longer the film.
+
+Does a larger store help? For Payload's non-black components, the best match
+from random subsets of the Tears of Steel + Sintel store:
+
+| Video snippets in the store | Median best match | At least 25 dB |
+|---|---|---|
+| 5,995 | 20.1 dB | 18.5% |
+| 11,990 | 20.1 dB | 19.1% |
+| 23,980 | 20.0 dB | 19.0% |
+| 47,960 | 20.0 dB | 19.2% |
+| 95,920 | 20.0 dB | 19.1% |
+
+Sixteen times as many snippets give no better match. A whole colour
+component of a frame has far too many independent details for another
+film's frame to match it by chance, and adding films at any realistic scale
+does not change that. Sharing across films needs snippets that are much
+smaller than a frame (blocks, patches, learned tokens), which is where
+working codecs and the neural approaches listed below put their shared
+resource.
+
+These matches are shortlisted by 16x16 thumbnail, not searched exhaustively,
+and the sample is three films.
 
 ## Install and use
 
