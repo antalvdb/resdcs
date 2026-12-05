@@ -2,7 +2,7 @@ import argparse
 import os
 import sys
 
-from . import codec
+from . import blocks, codec
 from .key import BYTES_PER_FRAME, Key
 from .store import DEFAULTS, MAX_SNIPPETS, Store
 
@@ -88,6 +88,63 @@ def cmd_play(args):
             codec.play_grid(keys, store, movies=movies, start=args.start,
                             scale=args.scale,
                             title="%d films at once" % movies)
+
+
+def cmd_blocks_train(args):
+    store = blocks.train(
+        args.films, args.output, block=args.block, shapes=args.shapes,
+        samples=args.samples, workers=args.workers,
+        log=None if args.quiet else lambda m: sys.stderr.write(m + "\n"))
+    print("block store %s: %d shapes of %dx%d pixels, %s on disk, "
+          "%d blocks addressable"
+          % (args.output, len(store), store.block, store.block,
+             _size(store.size_bytes), store.addressable))
+
+
+def cmd_blocks_encode(args):
+    store = blocks.BlockStore(args.store)
+    key_path = args.output or (
+        os.path.splitext(os.path.basename(args.movie))[0] + ".bkey")
+
+    def progress(s):
+        sys.stderr.write("\r%6d frames " % s.frames)
+
+    stats = blocks.encode(
+        args.movie, store, key_path, hysteresis=args.hysteresis,
+        max_frames=args.max_frames, workers=args.workers,
+        progress=None if args.quiet else progress)
+    if not args.quiet:
+        sys.stderr.write("\n")
+    if not stats.frames:
+        sys.exit("no frames could be read from %s" % args.movie)
+    scores = stats.scores
+    print("movie      %s" % args.movie)
+    print("frames     %d (%.1f s at %d fps), encoded in %.1f s"
+          % (stats.frames, stats.frames / store.fps, store.fps, stats.seconds))
+    print("store      %s: %d shapes, %s; nothing was added"
+          % (args.store, len(store), _size(store.size_bytes)))
+    print("quality    mean PSNR %.1f dB, worst frame %.1f dB"
+          % (sum(scores) / len(scores), min(scores)))
+    print("key        %s: %s (raw 24-bit sequence: %s, ratio %.1f:1), "
+          "%s per frame"
+          % (key_path, _size(stats.stored_bytes), _size(stats.raw_bytes),
+             stats.raw_bytes / max(stats.stored_bytes, 1),
+             _size(stats.stored_bytes / stats.frames)))
+    print("chipcard   key %s on a %s card"
+          % ("fits" if stats.stored_bytes <= CHIPCARD_BYTES else "does NOT fit",
+             _size(CHIPCARD_BYTES)))
+
+
+def cmd_blocks_play(args):
+    store = blocks.BlockStore(args.store)
+    blocks.play(args.key, store, title=os.path.basename(args.key))
+
+
+def cmd_blocks_decode(args):
+    store = blocks.BlockStore(args.store)
+    out = args.output or os.path.splitext(args.key)[0] + ".decoded.mp4"
+    n = blocks.decode(args.key, store, out, crf=args.crf)
+    print("wrote %s (%d frames, picture only)" % (out, n))
 
 
 def cmd_info(args):
@@ -211,6 +268,49 @@ def main(argv=None):
     s.add_argument("--movies", type=int, default=16)
     s.add_argument("--seconds", type=float, default=5.0)
     s.set_defaults(func=cmd_bench)
+
+    s = sub.add_parser(
+        "blocks-train",
+        help="experimental: learn a store of small blocks from films")
+    s.add_argument("films", nargs="+")
+    s.add_argument("-o", "--output", required=True, help="block store directory")
+    s.add_argument("--block", type=int, default=8, choices=(4, 8, 16),
+                   help="block side in pixels")
+    s.add_argument("--shapes", type=int, default=blocks.MAX_SHAPES,
+                   help="number of block shapes to keep (at most 65536)")
+    s.add_argument("--samples", type=int, default=6_000_000,
+                   help="sample blocks to learn from")
+    s.add_argument("-j", "--workers", type=int)
+    s.add_argument("-q", "--quiet", action="store_true")
+    s.set_defaults(func=cmd_blocks_train)
+
+    s = sub.add_parser(
+        "blocks-encode",
+        help="experimental: encode a movie's picture against a block store")
+    s.add_argument("movie")
+    s.add_argument("-s", "--store", required=True)
+    s.add_argument("-o", "--output", help="key file (default: <movie>.bkey)")
+    s.add_argument("--hysteresis", type=float, default=0.1,
+                   help="keep a block's previous number when it is at most "
+                        "this fraction worse than the best (0 = never)")
+    s.add_argument("--max-frames", type=int)
+    s.add_argument("-j", "--workers", type=int)
+    s.add_argument("-q", "--quiet", action="store_true")
+    s.set_defaults(func=cmd_blocks_encode)
+
+    s = sub.add_parser("blocks-play",
+                       help="experimental: play a block key (picture only)")
+    s.add_argument("key")
+    s.add_argument("-s", "--store", required=True)
+    s.set_defaults(func=cmd_blocks_play)
+
+    s = sub.add_parser("blocks-decode",
+                       help="experimental: rebuild a block key into a video file")
+    s.add_argument("key")
+    s.add_argument("-s", "--store", required=True)
+    s.add_argument("-o", "--output")
+    s.add_argument("--crf", type=int, default=18)
+    s.set_defaults(func=cmd_blocks_decode)
 
     args = p.parse_args(argv)
     args.func(args)

@@ -114,21 +114,25 @@ looks.
 
 ## Reuse across films
 
-Three films encoded one after another into one store at the default 5 KB:
+Four films encoded one after another into one store at the default 5 KB:
 Tears of Steel, then [Sintel](https://durian.blender.org/) (Blender
 Foundation, CC-BY, animation, 14 min 48 s), then
 [Payload](https://commons.wikimedia.org/wiki/File:Payload.webm) (Stuart
-Willis, CC BY-SA 3.0, live action, 17 min 56 s).
+Willis, CC BY-SA 3.0, live action, 17 min 56 s), then
+[Cosmos Laundromat](https://archive.org/details/CosmosLaundromatFirstCycle)
+(Blender Institute, CC-BY, animation, 12 min 10 s).
 
 | | Frames | New video snippets, film alone | New video snippets, added to the shared store | Video snippets taken from earlier films |
 |---|---|---|---|---|
 | Tears of Steel | 17,620 | 44,093 | 44,093 | (first) |
 | Sintel | 21,312 | 51,827 | 51,827 | 0 |
 | Payload | 25,823 | 53,152 | 53,152 | 0 |
+| Cosmos Laundromat | 17,532 | not measured | 42,532 | 1 |
 
-With default settings no film reused a single video snippet from another;
-the only thing shared was the one silence snippet. The store grows by the
-full size of each film (245 + 291 + 310 MB = 846 MB for 45 minutes).
+With default settings the films share one silence snippet and one all-black
+frame component (Cosmos Laundromat uses Sintel's, 1,798 times), and nothing
+else. The store grows by the full size of each film (245 + 291 + 310 + 239
+MB = 1,085 MB for 57 minutes).
 
 Stretching the criterion with `--min-psnr 25` does produce sharing: 5.6% of
 Sintel's video references then point at Tears of Steel snippets. But 93% of
@@ -176,7 +180,84 @@ working codecs and the neural approaches listed below put their shared
 resource.
 
 These matches are shortlisted by 16x16 thumbnail, not searched exhaustively,
-and the sample is three films.
+and the stand-in measurements use the first three films.
+
+## Blocks instead of whole components (experimental)
+
+`resdcs/blocks.py` tries the other end of the scale. A snippet is one 8x8
+block of one colour component, and the store is a fixed library of blocks
+that is learned once and never grows. Every block of every frame is replaced
+by the 24-bit number of the library block most like it: 8 bits for the
+block's average brightness, 16 bits for one of 65,536 shapes, so 16.7
+million addressable blocks from 8.4 MB on disk. Picture only; no audio.
+
+    resdcs blocks-train a.mp4 b.mp4 c.mp4 -o blockstore
+    resdcs blocks-encode d.mp4 -s blockstore -o d.bkey
+    resdcs blocks-play d.bkey -s blockstore
+
+Store learned from Tears of Steel, Sintel and Payload (48 s); Cosmos
+Laundromat was not used for learning:
+
+| | In the store's learning set | Quality, mean PSNR (worst frame) | Key | Key per frame |
+|---|---|---|---|---|
+| Tears of Steel | yes | 34.2 dB (23.7) | 275 MB | 15.6 KB |
+| Sintel | yes | 37.5 dB (22.6) | 317 MB | 14.9 KB |
+| Payload | yes | 41.7 dB (25.7) | 237 MB | 9.2 KB |
+| Cosmos Laundromat | no | 38.1 dB (24.7) | 219 MB | 12.5 KB |
+
+This store is shared for real: one 8.4 MB library serves all four films,
+including one it has never seen, at better quality than the 10 KB
+frame-component stores. But the key is no longer small. A frame has 17,595
+blocks, so 53 KB of block numbers; compressed (each frame against the one
+before, then LZMA) that is 9 to 16 KB per frame, about 2 to 3 Mbit/s. The
+film has moved out of the store and into the key:
+
+| Tears of Steel | Store | Key | Quality |
+|---|---|---|---|
+| Whole components, 5 KB | 245 MB, this film only | 7 KB | 30.7 dB |
+| Whole components, 10 KB | 492 MB, this film only | 5 KB | 35.1 dB |
+| 8x8 blocks | 8.4 MB, any film | 275 MB | 34.2 dB |
+
+Does a store learned from more films serve an unseen film better? Quality
+on Cosmos Laundromat (one frame per second, 65,536 shapes each time):
+
+| Store learned from | Cosmos Laundromat | Tears of Steel |
+|---|---|---|
+| Tears of Steel | 38.2 dB | 35.2 dB |
+| Tears of Steel + Sintel | 38.2 dB | 34.8 dB |
+| Tears of Steel + Sintel + Payload | 38.3 dB | 34.4 dB |
+| all four | 39.1 dB | 34.5 dB |
+| Cosmos Laundromat only | 40.0 dB | 32.8 dB |
+
+No: one film already supplies all the block shapes a different film needs,
+and more films add 0.1 dB. Small blocks are generic to begin with. The
+library hardly matters at all; most of the picture is carried by the
+brightness part of the number:
+
+| Shapes in the store | Store | Cosmos Laundromat |
+|---|---|---|
+| 264 | 0.1 MB | 35.9 dB |
+| 3,968 | 0.6 MB | 37.2 dB |
+| 16,251 | 2.1 MB | 37.8 dB |
+| 65,404 | 8.4 MB | 38.3 dB |
+
+Other settings, on Cosmos Laundromat:
+
+- 16x16 blocks (65,406 shapes, 33.8 MB store): 34.6 dB with a 51 MB key,
+  2.9 KB per frame.
+- Letting a block keep its previous number when that is nearly as good
+  (`--hysteresis`, default 0.1) trades a little quality for a smaller key:
+  on the first 100 seconds, 10.2 KB per frame at 0, 9.1 at 0.1, 7.2 at 1.0
+  (41.1, 41.1 and 40.4 dB).
+- For reference, H.264 (x264, medium preset) at the same frame size reaches
+  39.2 dB in 24 MB and 41.2 dB in 67 MB, with no shared store beyond the
+  decoder itself. The block key needs 219 MB for 38.1 dB.
+
+So snippets can be shared between films or keys can be tiny, but not both.
+Whole components give tiny keys and a store that is the films themselves;
+small blocks give a store that suits any film and keys that are the films
+themselves. Either way the film's information is somewhere, and a standard
+codec stores it about ten times more compactly than either.
 
 ## Install and use
 
