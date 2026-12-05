@@ -76,6 +76,13 @@ def cmd_decode(args):
     print("wrote %s (%d frames)" % (out, n))
 
 
+def cmd_play(args):
+    key = Key.load(args.key)
+    with Store(args.store) as store:
+        codec.play(key, store, start=args.start,
+                   title=os.path.basename(args.key))
+
+
 def cmd_info(args):
     with Store(args.store) as store:
         video, audio = store.counts()
@@ -162,6 +169,14 @@ def main(argv=None):
     s.add_argument("--crf", type=int, default=18,
                    help="x264 quality of the output file")
     s.set_defaults(func=cmd_decode)
+
+    s = sub.add_parser("play",
+                       help="play a key in a window, straight from the store")
+    s.add_argument("key")
+    s.add_argument("-s", "--store", required=True)
+    s.add_argument("--start", type=float, default=0.0,
+                   help="start this many seconds into the movie")
+    s.set_defaults(func=cmd_play)
 
     s = sub.add_parser("info", help="describe a store and keys")
     s.add_argument("store")

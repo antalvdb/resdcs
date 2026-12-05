@@ -72,14 +72,20 @@ Measured on an Apple-silicon laptop. Against the blog post's assumptions:
 
 ## Install and use
 
-Needs Python >= 3.9, `ffmpeg` on the PATH, numpy and opencv.
+Needs Python >= 3.9, `ffmpeg` (and `ffplay`, for `resdcs play`) on the PATH,
+numpy and opencv.
 
     pip install -e .
 
     resdcs encode movie.mp4 -s store -o movie.key    # store is created if missing
+    resdcs play movie.key -s store                   # play straight from the store
     resdcs decode movie.key -s store -o movie.out.mp4
     resdcs info store movie.key
     resdcs bench movie.key -s store --movies 16
+
+`play` rebuilds frames and audio on the fly and shows them in an ffplay
+window (space pauses, q quits); no video file is written. `--start SECONDS`
+begins partway in.
 
 Useful encoder options: `--target-bytes`, `--quality` (fixed JPEG quality),
 `--no-near-reuse`, `--sig-tol`, `--reuse-slack`, `--max-frames`, `-j/--workers`

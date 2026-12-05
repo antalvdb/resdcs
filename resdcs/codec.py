@@ -17,6 +17,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections import deque
 from concurrent.futures import ProcessPoolExecutor
@@ -315,6 +316,87 @@ def decode(key, store, out_path, crf=18):
             if proc.wait() != 0:
                 raise RuntimeError("ffmpeg could not write %s" % out_path)
     return len(key)
+
+
+# ---------------------------------------------------------------------- play
+
+
+def play(key, store, start=0.0, title="resdcs", player=None):
+    """Play `key` straight from `store` in a window, without writing a file.
+
+    Frames and audio are rebuilt on the fly and streamed through ffmpeg
+    (which only interleaves them, uncompressed) into ffplay.  The player
+    paces the stream; closing its window stops playback.  `player` replaces
+    the ffplay command (it must read the stream from stdin).  Returns the
+    number of frames sent.
+    """
+    check_key(key, store)
+    first = max(0, min(len(key), int(round(start * store.fps))))
+    ids = key.ids[first:]
+    if player is None:
+        player = ["ffplay", "-v", "error", "-autoexit",
+                  "-window_title", title, "-i", "-"]
+
+    with tempfile.TemporaryDirectory() as tmp:
+        fifo = os.path.join(tmp, "audio")
+        os.mkfifo(fifo)
+        mux = subprocess.Popen(
+            ["ffmpeg", "-v", "error", "-nostdin",
+             "-f", "rawvideo", "-pix_fmt", "rgb24",
+             "-s", "%dx%d" % (store.width, store.height),
+             "-r", str(store.fps), "-i", "pipe:0",
+             "-f", "s16le", "-ar", str(store.audio_rate), "-ac", "1",
+             "-i", fifo,
+             "-c:v", "rawvideo", "-c:a", "pcm_s16le", "-f", "nut", "pipe:1"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+        show = subprocess.Popen(player, stdin=mux.stdout)
+        mux.stdout.close()
+
+        def feed_audio():
+            try:
+                with open(fifo, "wb") as f:
+                    for a in ids[:, 3].tolist():
+                        f.write(store.get(a))
+            except OSError:
+                pass  # player closed
+
+        audio_thread = threading.Thread(target=feed_audio, daemon=True)
+        audio_thread.start()
+
+        @lru_cache(maxsize=64)
+        def plane(sid):
+            return jpeg_decode(store.get(sid))
+
+        sent = 0
+        try:
+            for r, g, b, _ in ids.tolist():
+                frame = np.dstack([plane(r), plane(g), plane(b)])
+                mux.stdin.write(frame.tobytes())
+                sent += 1
+        except (BrokenPipeError, KeyboardInterrupt):
+            pass  # player closed or interrupted
+        finally:
+            try:
+                mux.stdin.close()
+            except OSError:
+                pass
+            try:
+                show.wait()
+            except KeyboardInterrupt:
+                show.terminate()
+                show.wait()
+            if mux.poll() is None:
+                mux.terminate()
+            mux.wait()
+            # unblock the audio thread if ffmpeg never opened the fifo
+            try:
+                os.close(os.open(fifo, os.O_RDONLY | os.O_NONBLOCK))
+            except OSError:
+                pass
+            audio_thread.join(timeout=2)
+    return sent
 
 
 # --------------------------------------------------------------------- bench

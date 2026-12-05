@@ -82,3 +82,19 @@ def test_workers_do_not_change_the_result(clip, tmp_path):
         keys.append(sizes)
     assert np.array_equal(keys[0], keys[2])
     assert keys[1] == keys[3]
+
+
+def test_play_streams_every_frame(clip, tmp_path):
+    with Store.open_or_create(str(tmp_path / "store")) as store:
+        key, _ = codec.encode(clip, store)
+    counted = str(tmp_path / "count.txt")
+    # stand-in for ffplay: read the stream and count what arrives
+    player = ["ffprobe", "-v", "error", "-count_packets",
+              "-show_entries", "stream=codec_type,nb_read_packets",
+              "-of", "csv=p=0", "-o", counted, "-i", "-"]
+    with Store(str(tmp_path / "store")) as store:
+        assert codec.play(key, store, player=player) == 48
+        assert codec.play(key, store, start=1.0, player=player) == 24
+    lines = dict(l.split(",") for l in open(counted).read().split())
+    assert lines["video"] == "24"
+    assert int(lines["audio"]) > 0
