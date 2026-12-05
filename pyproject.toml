@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "resdcs"
+version = "0.1.0"
+description = "Re-imagined Sloot Digital Coding System: video coding with a shared resource"
+requires-python = ">=3.9"
+dependencies = ["numpy", "opencv-python"]
+
+[project.scripts]
+resdcs = "resdcs.cli:main"
+
+[tool.setuptools]
+packages = ["resdcs"]

@@ -1,0 +1,181 @@
+import argparse
+import os
+import sys
+
+from . import codec
+from .key import BYTES_PER_FRAME, Key
+from .store import DEFAULTS, MAX_SNIPPETS, Store
+
+CHIPCARD_BYTES = 512_000
+
+
+def _size(n):
+    for unit, div in (("GB", 1e9), ("MB", 1e6), ("KB", 1e3)):
+        if n >= div:
+            return "%.2f %s" % (n / div, unit)
+    return "%d bytes" % n
+
+
+def cmd_init(args):
+    store = Store.create(
+        args.store, width=args.width, height=args.height, fps=args.fps,
+        audio_rate=args.audio_rate, capacity_bytes=args.capacity,
+    )
+    store.close()
+    print("created store %s" % args.store)
+
+
+def cmd_encode(args):
+    key_path = args.output or os.path.splitext(os.path.basename(args.movie))[0] + ".key"
+    with Store.open_or_create(args.store) as store:
+        before = len(store)
+
+        def progress(s):
+            sys.stderr.write(
+                "\r%6d frames, %d new snippets, %d reused, store %s "
+                % (s.frames, sum(s.new), s.reused, _size(store.size_bytes))
+            )
+
+        key, stats = codec.encode(
+            args.movie, store,
+            target_bytes=args.target_bytes, quality=args.quality,
+            sig_tol=None if args.no_near_reuse else args.sig_tol,
+            reuse_slack=args.reuse_slack, max_frames=args.max_frames,
+            progress=None if args.quiet else progress,
+        )
+        if not args.quiet:
+            sys.stderr.write("\n")
+        if not stats.frames:
+            sys.exit("no frames could be read from %s" % args.movie)
+        stored = key.save(key_path, compress=not args.raw_key)
+
+        print("movie      %s" % args.movie)
+        print("frames     %d (%.1f s at %d fps), encoded in %.1f s"
+              % (stats.frames, stats.frames / store.fps, store.fps, stats.seconds))
+        print("snippets   %d referenced: %d new video, %d new audio, "
+              "%d exact reuse, %d near-duplicate reuse"
+              % (stats.snippets, stats.new[0], stats.new[1],
+                 sum(stats.exact), stats.near))
+        print("store      %d -> %d snippets, +%s, now %s of %s"
+              % (before, len(store), _size(stats.bytes_added),
+                 _size(store.size_bytes), _size(store.capacity_bytes)))
+        print("key        %s: %s (raw 24-bit sequence: %s, ratio %.1f:1)"
+              % (key_path, _size(stored), _size(key.raw_size),
+                 key.raw_size / max(stored, 1)))
+        print("chipcard   key %s on a %s card"
+              % ("fits" if stored <= CHIPCARD_BYTES else "does NOT fit",
+                 _size(CHIPCARD_BYTES)))
+
+
+def cmd_decode(args):
+    key = Key.load(args.key)
+    out = args.output or os.path.splitext(args.key)[0] + ".decoded.mp4"
+    with Store(args.store) as store:
+        n = codec.decode(key, store, out, crf=args.crf)
+    print("wrote %s (%d frames)" % (out, n))
+
+
+def cmd_info(args):
+    with Store(args.store) as store:
+        video, audio = store.counts()
+        n = len(store)
+        print("store      %s" % args.store)
+        print("geometry   %dx%d, %d fps, audio %d Hz mono"
+              % (store.width, store.height, store.fps, store.audio_rate))
+        print("snippets   %d (%d video, %d audio) of %d addressable (%.3f%%)"
+              % (n, video, audio, MAX_SNIPPETS, 100.0 * n / MAX_SNIPPETS))
+        print("size       %s of %s (%.2f%%)"
+              % (_size(store.size_bytes), _size(store.capacity_bytes),
+                 100.0 * store.size_bytes / store.capacity_bytes))
+        if video:
+            vbytes = sum(store.length(i) for i in range(n) if store.kind(i) == 0)
+            print("video      mean %s per snippet" % _size(vbytes / video))
+        for path in args.keys:
+            key = Key.load(path)
+            stored = os.path.getsize(path)
+            match = "ok" if key.store_id == store.store_id else "OTHER STORE"
+            uniq = len(set(key.ids.ravel().tolist()))
+            print("key        %s: %d frames (%.1f s), %s on disk, raw %s, "
+                  "%d distinct snippets, store %s"
+                  % (path, len(key), len(key) / store.fps, _size(stored),
+                     _size(len(key) * BYTES_PER_FRAME), uniq, match))
+
+
+def cmd_bench(args):
+    keys = [Key.load(p) for p in args.keys]
+    with Store(args.store) as store:
+        r = codec.bench(keys, store, movies=args.movies, seconds=args.seconds)
+    print("%d movies at once: %d frames rebuilt in %.2f s"
+          % (r["movies"], r["frames"], r["elapsed"]))
+    print("needed     %d snippets/s" % r["needed_snippets_per_s"])
+    print("achieved   %d snippets/s (%.2fx real time, one thread, no cache)"
+          % (r["achieved_snippets_per_s"], r["realtime_factor"]))
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(
+        prog="resdcs",
+        description="Re-imagined Sloot Digital Coding System: "
+                    "video coding with a shared resource.",
+    )
+    sub = p.add_subparsers(dest="command")
+    sub.required = True
+
+    s = sub.add_parser("init", help="create an empty shared store")
+    s.add_argument("store")
+    s.add_argument("--width", type=int, default=DEFAULTS["width"])
+    s.add_argument("--height", type=int, default=DEFAULTS["height"])
+    s.add_argument("--fps", type=int, default=DEFAULTS["fps"])
+    s.add_argument("--audio-rate", type=int, default=DEFAULTS["audio_rate"])
+    s.add_argument("--capacity", type=int, default=DEFAULTS["capacity_bytes"],
+                   help="maximum size of the snippet data in bytes")
+    s.set_defaults(func=cmd_init)
+
+    s = sub.add_parser("encode", help="encode a movie into a key")
+    s.add_argument("movie")
+    s.add_argument("-s", "--store", required=True,
+                   help="shared store directory (created if missing)")
+    s.add_argument("-o", "--output", help="key file (default: <movie>.key)")
+    s.add_argument("--target-bytes", type=int, default=5000,
+                   help="size aimed for per colour-component snippet")
+    s.add_argument("--quality", type=int,
+                   help="fixed JPEG quality instead of --target-bytes")
+    s.add_argument("--sig-tol", type=int, default=3,
+                   help="thumbnail tolerance (grey levels) for near-duplicates")
+    s.add_argument("--reuse-slack", type=float, default=1.5,
+                   help="dB a reused snippet may be worse than a fresh one")
+    s.add_argument("--no-near-reuse", action="store_true",
+                   help="only reuse exact duplicates")
+    s.add_argument("--max-frames", type=int)
+    s.add_argument("--raw-key", action="store_true",
+                   help="store the key as plain 24-bit numbers")
+    s.add_argument("-q", "--quiet", action="store_true")
+    s.set_defaults(func=cmd_encode)
+
+    s = sub.add_parser("decode", help="play a key back into a video file")
+    s.add_argument("key")
+    s.add_argument("-s", "--store", required=True)
+    s.add_argument("-o", "--output")
+    s.add_argument("--crf", type=int, default=18,
+                   help="x264 quality of the output file")
+    s.set_defaults(func=cmd_decode)
+
+    s = sub.add_parser("info", help="describe a store and keys")
+    s.add_argument("store")
+    s.add_argument("keys", nargs="*")
+    s.set_defaults(func=cmd_info)
+
+    s = sub.add_parser("bench",
+                       help="rebuild several movies at once and time it")
+    s.add_argument("keys", nargs="+")
+    s.add_argument("-s", "--store", required=True)
+    s.add_argument("--movies", type=int, default=16)
+    s.add_argument("--seconds", type=float, default=5.0)
+    s.set_defaults(func=cmd_bench)
+
+    args = p.parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()
