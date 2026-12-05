@@ -10,6 +10,14 @@ point into that store.
 This is not a reconstruction of what Jan Sloot built, which is unknown. It is
 the design imagined in the blog post, made to run.
 
+![Sixteen tiles from four films, rebuilt from block keys](docs/block_grid_16_films.png)
+
+*Four films in a 16-tile grid, rebuilt from one 9 MB store of 8x8 blocks
+(see [Blocks instead of whole components](#blocks-instead-of-whole-components-experimental)).
+Columns: Tears of Steel, Sintel, Payload, Cosmos Laundromat. A composed
+still: each tile is the most detailed frame near one of four points in its
+film. Credits and licence under [Film credits](#film-credits).*
+
 ## How it works
 
 | Blog post | Here |
@@ -113,6 +121,12 @@ mix components from different moments; PSNR counts that error but not how it
 looks.
 
 ## Reuse across films
+
+![Sixteen tiles from three films, rebuilt from frame-component snippets](docs/grid_three_films_5kb.png)
+
+*Tears of Steel, Sintel and Payload from one store of whole frame
+components at 5 KB per snippet, the blog post's own figure; the blockiness
+is what that size buys. Credits under [Film credits](#film-credits).*
 
 Four films encoded one after another into one store at the default 5 KB:
 Tears of Steel, then [Sintel](https://durian.blender.org/) (Blender
@@ -366,9 +380,10 @@ Analyses of SDCS as shared-resource coding:
 
 ## Film credits
 
-The results above were measured on four openly licensed films. None of their
-material is in this repository; anything rebuilt from them (decoded files,
-screenshots, grids) is an adaptation and needs these credits.
+The results above were measured on four openly licensed films. The only film
+material in this repository is the two stills in `docs/`; anything rebuilt
+from the films (decoded files, screenshots, grids) is an adaptation and needs
+these credits.
 
 | Film | Credit | Licence |
 |---|---|---|
@@ -378,8 +393,11 @@ screenshots, grids) is an adaptation and needs these credits.
 | [Payload](https://commons.wikimedia.org/wiki/File:Payload.webm) (2012) | Stu Willis, via Wikimedia Commons | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 
 Payload's licence is share-alike: an image or video that includes its frames
-should itself be shared under CC BY-SA 3.0 or a compatible licence.
+should itself be shared under CC BY-SA 3.0 or a compatible licence. The two
+stills in `docs/` show frames of these films, re-encoded and cropped, and are
+shared under CC BY-SA 3.0.
 
 ## Licence
 
-The code is MIT licensed. The films keep their own licences, listed above.
+The code is MIT licensed. The films keep their own licences, listed above,
+and the stills in `docs/` are CC BY-SA 3.0.
