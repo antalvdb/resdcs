@@ -81,6 +81,36 @@ Against the blog post's assumptions:
 - Rebuilding every frame of 16 movies from the memory-mapped store keeps up
   with real time on one thread at all three settings.
 
+## Reusing not-so-near duplicates
+
+By default a stored snippet is reused only when it reproduces a colour
+component nearly as well as a fresh snippet would (within `--reuse-slack`,
+1.5 dB). `--min-psnr DB` widens this: any stored snippet that reproduces the
+component at DB or better is good enough, and the search for such snippets
+looks further afield (thumbnails within 16 grey levels on average, the best
+8 checked, the best of those used).
+
+Three minutes of Tears of Steel (4,321 frames), empty store:
+
+| Settings | Components reused | Store | Mean PSNR | Worst frame |
+|---|---|---|---|---|
+| 5 KB, default | 14% | 60.9 MB | 30.1 dB | 24.5 dB |
+| 5 KB, `--min-psnr 25` | 58% | 34.1 MB | 27.5 dB | 23.6 dB |
+| 5 KB, `--min-psnr 22` | 81% | 20.3 MB | 24.5 dB | 22.1 dB |
+| 10 KB, default | 9% | 124.4 MB | 34.5 dB | 27.5 dB |
+| 10 KB, `--min-psnr 32` | 18% | 112.5 MB | 34.1 dB | 27.6 dB |
+| 10 KB, `--min-psnr 30` | 28% | 99.4 MB | 33.3 dB | 27.6 dB |
+| 10 KB, `--min-psnr 28` | 42% | 81.9 MB | 31.9 dB | 27.6 dB |
+| 20 KB, `--min-psnr 30` | 33% | 181.4 MB | 36.3 dB | 30.0 dB |
+
+Wider reuse shrinks the store and pays for it in picture quality, roughly in
+proportion: it is a second quality dial next to `--target-bytes`, not a free
+saving. Its one advantage is that it works below JPEG's floor, where
+`--target-bytes` cannot go. All reuse here is still within one film. The
+three components of a frame are reused independently, so a reused frame can
+mix components from different moments; PSNR counts that error but not how it
+looks.
+
 ## Install and use
 
 Needs Python >= 3.9, `ffmpeg` (and `ffplay`, for `resdcs play`) on the PATH,
@@ -98,8 +128,19 @@ numpy and opencv.
 window (space pauses, q quits); no video file is written. `--start SECONDS`
 begins partway in.
 
+Several films at once, as in the Sloot demonstrations:
+
+    resdcs play movie.key -s store --movies 16      # one key, 16 staggered starts
+    resdcs play a.key b.key c.key d.key -s store    # one tile per key
+
+Every tile is rebuilt from its own four snippets per frame, with no caching;
+tiles are shown at half size (`--scale 1`, 2, 4 or 8) and the sound is that
+of the first tile. A 16-tile grid of Tears of Steel can be rebuilt at about
+90 grid frames per second from the 50 KB store and over 200 from the 5 KB
+store; 24 are needed.
+
 Useful encoder options: `--target-bytes`, `--quality` (fixed JPEG quality),
-`--no-near-reuse`, `--sig-tol`, `--reuse-slack`, `--max-frames`, `-j/--workers`
+`--no-near-reuse`, `--reuse-slack`, `--min-psnr`, `--max-frames`, `-j/--workers`
 (encoder processes, default all cores; the result does not depend on it), `--raw-key`
 (plain 24-bit numbers, 12 bytes per frame). `resdcs init` creates a store with
 another frame size, frame rate, audio rate or capacity.

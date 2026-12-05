@@ -20,7 +20,7 @@ import tempfile
 import threading
 import time
 from collections import deque
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from functools import lru_cache
 
 import cv2
@@ -199,20 +199,43 @@ def _prepared(frames, target_bytes, quality, workers):
             yield rgb, future.result()
 
 
-def encode(src, store, target_bytes=5000, quality=None, sig_tol=3,
-           reuse_slack=1.5, max_frames=None, progress=None, workers=None):
+def encode(src, store, target_bytes=5000, quality=None, near_reuse=True,
+           reuse_slack=1.5, min_psnr=None, sig_tol=None, candidates=None,
+           max_frames=None, progress=None, workers=None):
     """Encode `src` against `store`; returns (Key, EncodeStats).
 
-    Near-duplicate reuse: an existing snippet is used instead of a new one
-    when its thumbnail is within `sig_tol` grey levels and, decoded, it
-    reproduces the component no more than `reuse_slack` dB worse than a
-    fresh snippet would.  `sig_tol=None` turns this off; exact duplicates
-    are always reused.
+    Exact duplicates are always reused.  With `near_reuse`, a stored snippet
+    is also used instead of a new one when, decoded, it reproduces the
+    component no more than `reuse_slack` dB worse than a fresh snippet
+    would.  Stored snippets are shortlisted by thumbnail: every thumbnail
+    cell within `sig_tol` grey levels (default 3), best `candidates`
+    (default 2) checked.
+
+    `min_psnr` widens this to not-so-near duplicates: any stored snippet
+    that reproduces the component at `min_psnr` dB or better is good
+    enough, however much better a fresh one would be.  The shortlist is
+    then wider too: thumbnails within `sig_tol` grey levels on average
+    (default 16), best 8 checked.  Of the candidates that pass, the one
+    that reproduces the component best is used.
 
     JPEG compression runs in `workers` processes (default: all cores); the
     store is only touched from this process, in frame order, so the result
     does not depend on the number of workers.
     """
+    wide = min_psnr is not None
+    if sig_tol is None:
+        sig_tol = 16 if wide else 3
+    if candidates is None:
+        candidates = 8 if wide else 2
+    checkers = ThreadPoolExecutor(max_workers=candidates)
+
+    def best_candidate(cands, plane, floor):
+        scores = checkers.map(
+            lambda sid: psnr(jpeg_decode(store.get(sid)), plane), cands
+        )
+        score, sid = max(zip(scores, cands), key=lambda x: x[0])
+        return sid if score >= floor else None
+
     if workers is None:
         workers = os.cpu_count() or 1
     stats = EncodeStats()
@@ -231,15 +254,14 @@ def encode(src, store, target_bytes=5000, quality=None, sig_tol=3,
                 stats.exact[VIDEO] += 1
                 row.append(sid)
                 continue
-            if sig_tol is not None:
-                cands = store.candidates(sig, sig_tol)
+            if near_reuse:
+                cands = store.candidates(sig, sig_tol, candidates, average=wide)
                 if cands:
                     plane = np.ascontiguousarray(rgb[:, :, c])
                     floor = fresh_psnr - reuse_slack
-                    for cand in cands:
-                        if psnr(jpeg_decode(store.get(cand)), plane) >= floor:
-                            sid = cand
-                            break
+                    if wide:
+                        floor = min(floor, min_psnr)
+                    sid = best_candidate(cands, plane, floor)
             if sid is not None:
                 stats.near += 1
             else:
@@ -263,6 +285,7 @@ def encode(src, store, target_bytes=5000, quality=None, sig_tol=3,
         if progress and stats.frames % 24 == 0:
             progress(stats)
 
+    checkers.shutdown()
     stats.seconds = time.time() - started
     return Key(ids, store.store_id), stats
 
@@ -320,30 +343,28 @@ def decode(key, store, out_path, crf=18):
 
 # ---------------------------------------------------------------------- play
 
+_REDUCED = {
+    1: cv2.IMREAD_GRAYSCALE,
+    2: cv2.IMREAD_REDUCED_GRAYSCALE_2,
+    4: cv2.IMREAD_REDUCED_GRAYSCALE_4,
+    8: cv2.IMREAD_REDUCED_GRAYSCALE_8,
+}
 
-def play(key, store, start=0.0, title="resdcs", player=None):
-    """Play `key` straight from `store` in a window, without writing a file.
 
-    Frames and audio are rebuilt on the fly and streamed through ffmpeg
-    (which only interleaves them, uncompressed) into ffplay.  The player
-    paces the stream; closing its window stops playback.  `player` replaces
-    the ffplay command (it must read the stream from stdin).  Returns the
-    number of frames sent.
-    """
-    check_key(key, store)
-    first = max(0, min(len(key), int(round(start * store.fps))))
-    ids = key.ids[first:]
+def _stream(frames, audio, width, height, store, title, player):
+    """Send RGB `frames` and `audio` chunks, uncompressed, through ffmpeg
+    (which only interleaves them) into a player.  The player paces the
+    stream; closing its window stops it.  Returns the frames sent."""
     if player is None:
         player = ["ffplay", "-v", "error", "-autoexit",
                   "-window_title", title, "-i", "-"]
-
     with tempfile.TemporaryDirectory() as tmp:
         fifo = os.path.join(tmp, "audio")
         os.mkfifo(fifo)
         mux = subprocess.Popen(
             ["ffmpeg", "-v", "error", "-nostdin",
              "-f", "rawvideo", "-pix_fmt", "rgb24",
-             "-s", "%dx%d" % (store.width, store.height),
+             "-s", "%dx%d" % (width, height),
              "-r", str(store.fps), "-i", "pipe:0",
              "-f", "s16le", "-ar", str(store.audio_rate), "-ac", "1",
              "-i", fifo,
@@ -357,22 +378,17 @@ def play(key, store, start=0.0, title="resdcs", player=None):
         def feed_audio():
             try:
                 with open(fifo, "wb") as f:
-                    for a in ids[:, 3].tolist():
-                        f.write(store.get(a))
+                    for chunk in audio:
+                        f.write(chunk)
             except OSError:
                 pass  # player closed
 
         audio_thread = threading.Thread(target=feed_audio, daemon=True)
         audio_thread.start()
 
-        @lru_cache(maxsize=64)
-        def plane(sid):
-            return jpeg_decode(store.get(sid))
-
         sent = 0
         try:
-            for r, g, b, _ in ids.tolist():
-                frame = np.dstack([plane(r), plane(g), plane(b)])
+            for frame in frames:
                 mux.stdin.write(frame.tobytes())
                 sent += 1
         except (BrokenPipeError, KeyboardInterrupt):
@@ -397,6 +413,87 @@ def play(key, store, start=0.0, title="resdcs", player=None):
                 pass
             audio_thread.join(timeout=2)
     return sent
+
+
+def play(key, store, start=0.0, title="resdcs", player=None):
+    """Play `key` straight from `store` in a window, without writing a file.
+
+    Frames and audio are rebuilt on the fly.  `player` replaces the ffplay
+    command (it must read the stream from stdin).  Returns the number of
+    frames sent.
+    """
+    check_key(key, store)
+    first = max(0, min(len(key), int(round(start * store.fps))))
+    ids = key.ids[first:]
+
+    @lru_cache(maxsize=64)
+    def plane(sid):
+        return jpeg_decode(store.get(sid))
+
+    frames = (np.dstack([plane(r), plane(g), plane(b)])
+              for r, g, b, _ in ids.tolist())
+    audio = (store.get(a) for a in ids[:, 3].tolist())
+    return _stream(frames, audio, store.width, store.height, store, title,
+                   player)
+
+
+def grid_layout(movies):
+    cols = int(np.ceil(np.sqrt(movies)))
+    return cols, int(np.ceil(movies / cols))
+
+
+def play_grid(keys, store, movies=16, start=0.0, scale=2, title="resdcs",
+              player=None):
+    """Play `movies` films at once in a grid, straight from `store`.
+
+    The films are taken from `keys` in turn; when there are fewer keys than
+    tiles, a key is reused starting at evenly spread points, and every tile
+    wraps around at its end.  Each tile is rebuilt from its own four
+    snippets per frame with no caching; tiles are shown at 1/`scale` size
+    (1, 2, 4 or 8).  The sound is that of the first tile.  Playback lasts as
+    long as the first tile's film.  Returns the number of grid frames sent.
+    """
+    for key in keys:
+        check_key(key, store)
+    flag = _REDUCED[scale]
+    tw, th = -(-store.width // scale), -(-store.height // scale)
+    cols, rows = grid_layout(movies)
+    first = max(0, min(len(keys[0]) - 1, int(round(start * store.fps))))
+
+    tiles = []  # (ids, offset)
+    for m in range(movies):
+        key = keys[m % len(keys)]
+        turn = m // len(keys)  # how often this key was used before
+        uses = -(-(movies - m % len(keys)) // len(keys))
+        offset = first if m == 0 else (
+            first + turn * len(key) // uses) % len(key)
+        tiles.append((key.ids, offset))
+    total = len(keys[0]) - first
+
+    def build(args):
+        canvas, m, t = args
+        ids, offset = tiles[m]
+        r, g, b, _ = ids[(offset + t) % len(ids)].tolist()
+        y, x = (m // cols) * th, (m % cols) * tw
+        for c, sid in enumerate((r, g, b)):
+            data = np.frombuffer(store.get(sid), dtype=np.uint8)
+            canvas[y:y + th, x:x + tw, c] = cv2.imdecode(data, flag)
+
+    pool = ThreadPoolExecutor(max_workers=min(movies, os.cpu_count() or 1))
+
+    def frames():
+        for t in range(total):
+            canvas = np.zeros((rows * th, cols * tw, 3), dtype=np.uint8)
+            list(pool.map(build, [(canvas, m, t) for m in range(movies)]))
+            yield canvas
+
+    ids0 = tiles[0][0]
+    audio = (store.get(ids0[(first + t) % len(ids0), 3]) for t in range(total))
+    try:
+        return _stream(frames(), audio, cols * tw, rows * th, store, title,
+                       player)
+    finally:
+        pool.shutdown()
 
 
 # --------------------------------------------------------------------- bench

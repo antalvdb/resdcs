@@ -39,8 +39,9 @@ def cmd_encode(args):
         key, stats = codec.encode(
             args.movie, store,
             target_bytes=args.target_bytes, quality=args.quality,
-            sig_tol=None if args.no_near_reuse else args.sig_tol,
-            reuse_slack=args.reuse_slack, max_frames=args.max_frames,
+            near_reuse=not args.no_near_reuse, reuse_slack=args.reuse_slack,
+            min_psnr=args.min_psnr, sig_tol=args.sig_tol,
+            candidates=args.candidates, max_frames=args.max_frames,
             progress=None if args.quiet else progress,
             workers=args.workers,
         )
@@ -77,10 +78,16 @@ def cmd_decode(args):
 
 
 def cmd_play(args):
-    key = Key.load(args.key)
+    keys = [Key.load(p) for p in args.keys]
+    movies = args.movies or len(keys)
+    title = os.path.basename(args.keys[0])
     with Store(args.store) as store:
-        codec.play(key, store, start=args.start,
-                   title=os.path.basename(args.key))
+        if movies == 1:
+            codec.play(keys[0], store, start=args.start, title=title)
+        else:
+            codec.play_grid(keys, store, movies=movies, start=args.start,
+                            scale=args.scale,
+                            title="%d films at once" % movies)
 
 
 def cmd_info(args):
@@ -148,10 +155,18 @@ def main(argv=None):
                    help="size aimed for per colour-component snippet")
     s.add_argument("--quality", type=int,
                    help="fixed JPEG quality instead of --target-bytes")
-    s.add_argument("--sig-tol", type=int, default=3,
-                   help="thumbnail tolerance (grey levels) for near-duplicates")
     s.add_argument("--reuse-slack", type=float, default=1.5,
                    help="dB a reused snippet may be worse than a fresh one")
+    s.add_argument("--min-psnr", type=float, metavar="DB",
+                   help="also reuse not-so-near duplicates: any stored "
+                        "snippet that reproduces the component at DB or "
+                        "better (try 28 to 32); smaller store, lower quality")
+    s.add_argument("--sig-tol", type=int,
+                   help="thumbnail tolerance in grey levels when shortlisting "
+                        "stored snippets (default 3, or 16 with --min-psnr)")
+    s.add_argument("--candidates", type=int,
+                   help="stored snippets checked per component "
+                        "(default 2, or 8 with --min-psnr)")
     s.add_argument("--no-near-reuse", action="store_true",
                    help="only reuse exact duplicates")
     s.add_argument("--max-frames", type=int)
@@ -172,10 +187,16 @@ def main(argv=None):
 
     s = sub.add_parser("play",
                        help="play a key in a window, straight from the store")
-    s.add_argument("key")
+    s.add_argument("keys", nargs="+", metavar="key")
     s.add_argument("-s", "--store", required=True)
     s.add_argument("--start", type=float, default=0.0,
                    help="start this many seconds into the movie")
+    s.add_argument("--movies", type=int,
+                   help="play this many films at once in a grid (default: "
+                        "one per key); with fewer keys, a key is reused "
+                        "from evenly spread starting points")
+    s.add_argument("--scale", type=int, choices=(1, 2, 4, 8), default=2,
+                   help="show grid tiles at 1/SCALE size (default 2)")
     s.set_defaults(func=cmd_play)
 
     s = sub.add_parser("info", help="describe a store and keys")

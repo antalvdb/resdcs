@@ -186,9 +186,10 @@ class Store:
     def find_exact(self, kind, data):
         return self._by_hash.get(_digest(kind, data))
 
-    def candidates(self, sig, tol, limit=2):
+    def candidates(self, sig, tol, limit=2, average=False):
         """Video snippets whose thumbnail differs from `sig` by at most `tol`
-        grey levels in every cell, most similar first."""
+        grey levels in every cell (or, with `average`, on average over the
+        cells, which lets through far more), most similar first."""
         sig = np.asarray(sig, dtype=np.uint8).reshape(SIG_LEN)
         mean = float(sig.mean())
         rows = []
@@ -198,7 +199,7 @@ class Store:
             return []
         rows = np.asarray(rows)
         diff = np.abs(self._sigs[rows].astype(np.int16) - sig.astype(np.int16))
-        ok = diff.max(axis=1) <= tol
+        ok = (diff.mean(axis=1) if average else diff.max(axis=1)) <= tol
         if not ok.any():
             return []
         rows, cost = rows[ok], diff[ok].sum(axis=1)

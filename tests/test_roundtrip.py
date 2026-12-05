@@ -98,3 +98,33 @@ def test_play_streams_every_frame(clip, tmp_path):
     lines = dict(l.split(",") for l in open(counted).read().split())
     assert lines["video"] == "24"
     assert int(lines["audio"]) > 0
+
+
+def test_grid_plays_many_films_at_once(clip, tmp_path):
+    with Store.open_or_create(str(tmp_path / "store")) as store:
+        key, _ = codec.encode(clip, store)
+    counted = str(tmp_path / "count.txt")
+    player = ["ffprobe", "-v", "error", "-count_packets",
+              "-show_entries", "stream=codec_type,width,height,nb_read_packets",
+              "-of", "csv=p=0", "-o", counted, "-i", "-"]
+    with Store(str(tmp_path / "store")) as store:
+        assert codec.grid_layout(16) == (4, 4)
+        assert codec.grid_layout(5) == (3, 2)
+        assert codec.play_grid([key], store, movies=16, player=player) == 48
+    video = [l for l in open(counted).read().split() if l.startswith("video")][0]
+    assert video.split(",") == ["video", "1360", "1100", "48"]
+
+
+def test_min_psnr_reuses_more(clip, tmp_path):
+    sizes = []
+    for name, kw in (("strict", {}), ("wide", {"min_psnr": 20.0})):
+        with Store.open_or_create(str(tmp_path / name)) as store:
+            key, stats = codec.encode(clip, store, **kw)
+            scores = [codec.psnr(rgb, original) for (rgb, _), original
+                      in zip(codec.render_frames(key, store),
+                             codec.read_frames(clip, store))]
+            sizes.append((stats.near, len(store), min(scores)))
+    (near_s, n_s, _), (near_w, n_w, worst_w) = sizes
+    assert near_w > near_s
+    assert n_w < n_s
+    assert worst_w >= 19.0
