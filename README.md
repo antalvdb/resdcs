@@ -41,6 +41,35 @@ close to "start at snippet N and count", and it compresses far better than
 3:1. That is a property of the numbering, not a saving: the bytes are in the
 store.
 
+## Results on a real film
+
+[Tears of Steel](https://mango.blender.org/) (Blender Foundation, CC-BY;
+12 min 14 s, live action, 720p source), default settings, empty store:
+
+| | |
+|---|---|
+| Frames | 17,620 at 680x550, 24 fps |
+| Key | 7.32 KB (211 KB as plain 24-bit numbers, 28.9:1) |
+| Store | 245 MB, 61,664 snippets, mean 4.75 KB per video snippet |
+| Reuse | 8,030 near-duplicate and 786 exact, out of 70,480 references |
+| Quality | 28.7 dB average PSNR against the source, worst frame 21 dB |
+| Encode time | 467 s (about 38 frames per second) |
+| 16 movies at once | 3,807 snippets/s on one thread; 1,536 needed |
+
+Measured on an Apple-silicon laptop. Against the blog post's assumptions:
+
+- The key fits a 512 KB card easily; at this rate a 90-minute film needs
+  about 54 KB.
+- The store grows by about 1.8 GB per 90 minutes, so 4 GB holds about two
+  films.
+- About 12% of references reused a snippet, nearly all within the same film
+  (static shots, black frames).
+- 5 KB is close to the smallest JPEG possible for a 680x550 component, so the
+  picture is soft and blocky. On a 30-second excerpt, `--target-bytes 10000`
+  gave 36.8 dB against 31.8 dB at 5000.
+- Rebuilding every frame of 16 movies from the memory-mapped store runs at
+  about 2.5 times real time on one thread.
+
 ## Install and use
 
 Needs Python >= 3.9, `ffmpeg` on the PATH, numpy and opencv.
