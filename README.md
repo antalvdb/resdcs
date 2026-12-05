@@ -364,6 +364,22 @@ Analyses of SDCS as shared-resource coding:
 
     python -m pytest tests
 
+## Film credits
+
+The results above were measured on four openly licensed films. None of their
+material is in this repository; anything rebuilt from them (decoded files,
+screenshots, grids) is an adaptation and needs these credits.
+
+| Film | Credit | Licence |
+|---|---|---|
+| [Tears of Steel](https://mango.blender.org/) (2012) | (CC) Blender Foundation \| mango.blender.org | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| [Sintel](https://durian.blender.org/) (2010) | © copyright Blender Foundation \| www.sintel.org | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| [Cosmos Laundromat](https://gooseberry.blender.org/) (2015) | (CC) Blender Foundation \| gooseberry.blender.org | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Payload](https://commons.wikimedia.org/wiki/File:Payload.webm) (2012) | Stu Willis, via Wikimedia Commons | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+
+Payload's licence is share-alike: an image or video that includes its frames
+should itself be shared under CC BY-SA 3.0 or a compatible licence.
+
 ## Licence
 
-MIT.
+The code is MIT licensed. The films keep their own licences, listed above.
