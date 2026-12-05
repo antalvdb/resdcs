@@ -70,3 +70,15 @@ def test_key_needs_its_store(clip, tmp_path):
     with Store.open_or_create(str(tmp_path / "b")) as b:
         with pytest.raises(ValueError):
             list(codec.render_frames(key, b))
+
+
+def test_workers_do_not_change_the_result(clip, tmp_path):
+    keys = []
+    for workers in (1, 3):
+        with Store.open_or_create(str(tmp_path / ("w%d" % workers))) as store:
+            key, _ = codec.encode(clip, store, workers=workers)
+            keys.append(key.ids)
+            sizes = [store.length(i) for i in range(len(store))]
+        keys.append(sizes)
+    assert np.array_equal(keys[0], keys[2])
+    assert keys[1] == keys[3]

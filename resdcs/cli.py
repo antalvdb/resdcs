@@ -42,6 +42,7 @@ def cmd_encode(args):
             sig_tol=None if args.no_near_reuse else args.sig_tol,
             reuse_slack=args.reuse_slack, max_frames=args.max_frames,
             progress=None if args.quiet else progress,
+            workers=args.workers,
         )
         if not args.quiet:
             sys.stderr.write("\n")
@@ -147,6 +148,8 @@ def main(argv=None):
     s.add_argument("--no-near-reuse", action="store_true",
                    help="only reuse exact duplicates")
     s.add_argument("--max-frames", type=int)
+    s.add_argument("-j", "--workers", type=int,
+                   help="encoder processes (default: all cores)")
     s.add_argument("--raw-key", action="store_true",
                    help="store the key as plain 24-bit numbers")
     s.add_argument("-q", "--quiet", action="store_true")

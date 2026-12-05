@@ -53,7 +53,7 @@ store.
 | Store | 245 MB, 61,664 snippets, mean 4.75 KB per video snippet |
 | Reuse | 8,030 near-duplicate and 786 exact, out of 70,480 references |
 | Quality | 28.7 dB average PSNR against the source, worst frame 21 dB |
-| Encode time | 467 s (about 38 frames per second) |
+| Encode time | 467 s on one core (about 38 frames per second); about 6 times faster on 10 cores |
 | 16 movies at once | 3,807 snippets/s on one thread; 1,536 needed |
 
 Measured on an Apple-silicon laptop. Against the blog post's assumptions:
@@ -82,7 +82,8 @@ Needs Python >= 3.9, `ffmpeg` on the PATH, numpy and opencv.
     resdcs bench movie.key -s store --movies 16
 
 Useful encoder options: `--target-bytes`, `--quality` (fixed JPEG quality),
-`--no-near-reuse`, `--sig-tol`, `--reuse-slack`, `--max-frames`, `--raw-key`
+`--no-near-reuse`, `--sig-tol`, `--reuse-slack`, `--max-frames`, `-j/--workers`
+(encoder processes, default all cores; the result does not depend on it), `--raw-key`
 (plain 24-bit numbers, 12 bytes per frame). `resdcs init` creates a store with
 another frame size, frame rate, audio rate or capacity.
 

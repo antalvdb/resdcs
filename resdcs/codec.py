@@ -18,6 +18,8 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import deque
+from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 
 import cv2
@@ -163,16 +165,41 @@ class EncodeStats:
         return sum(self.exact) + self.near
 
 
-def _place(store, kind, data, stats):
-    sid = store.find_exact(kind, data)
-    if sid is not None:
-        stats.exact[kind] += 1
-        return sid, False
-    return None, True
+def _prepare_frame(rgb, target_bytes, quality):
+    """The expensive, store-independent part of encoding one frame: for each
+    colour component the JPEG snippet, its thumbnail, and how well the
+    snippet reproduces the component."""
+    out = []
+    for c in range(3):
+        plane = np.ascontiguousarray(rgb[:, :, c])
+        data = encode_plane(plane, target_bytes, quality)
+        out.append((data, signature(plane), psnr(jpeg_decode(data), plane)))
+    return out
+
+
+def _prepared(frames, target_bytes, quality, workers):
+    """Yield (rgb, prepared components) in frame order, preparing up to
+    `workers` frames in parallel processes."""
+    if workers <= 1:
+        for rgb in frames:
+            yield rgb, _prepare_frame(rgb, target_bytes, quality)
+        return
+    pending = deque()
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        for rgb in frames:
+            pending.append(
+                (rgb, pool.submit(_prepare_frame, rgb, target_bytes, quality))
+            )
+            if len(pending) >= 3 * workers:
+                rgb, future = pending.popleft()
+                yield rgb, future.result()
+        while pending:
+            rgb, future = pending.popleft()
+            yield rgb, future.result()
 
 
 def encode(src, store, target_bytes=5000, quality=None, sig_tol=3,
-           reuse_slack=1.5, max_frames=None, progress=None):
+           reuse_slack=1.5, max_frames=None, progress=None, workers=None):
     """Encode `src` against `store`; returns (Key, EncodeStats).
 
     Near-duplicate reuse: an existing snippet is used instead of a new one
@@ -180,28 +207,34 @@ def encode(src, store, target_bytes=5000, quality=None, sig_tol=3,
     reproduces the component no more than `reuse_slack` dB worse than a
     fresh snippet would.  `sig_tol=None` turns this off; exact duplicates
     are always reused.
+
+    JPEG compression runs in `workers` processes (default: all cores); the
+    store is only touched from this process, in frame order, so the result
+    does not depend on the number of workers.
     """
+    if workers is None:
+        workers = os.cpu_count() or 1
     stats = EncodeStats()
     started = time.time()
     audio = read_audio(src, store, max_frames)
     spf = store.samples_per_frame
     ids = []
 
-    for frame_no, rgb in enumerate(read_frames(src, store, max_frames)):
+    frames = read_frames(src, store, max_frames)
+    for rgb, prepared in _prepared(frames, target_bytes, quality, workers):
+        frame_no = stats.frames
         row = []
-        for c in range(3):
-            plane = np.ascontiguousarray(rgb[:, :, c])
-            data = encode_plane(plane, target_bytes, quality)
+        for c, (data, sig, fresh_psnr) in enumerate(prepared):
             sid = store.find_exact(VIDEO, data)
             if sid is not None:
                 stats.exact[VIDEO] += 1
                 row.append(sid)
                 continue
-            sig = signature(plane)
             if sig_tol is not None:
                 cands = store.candidates(sig, sig_tol)
                 if cands:
-                    floor = psnr(jpeg_decode(data), plane) - reuse_slack
+                    plane = np.ascontiguousarray(rgb[:, :, c])
+                    floor = fresh_psnr - reuse_slack
                     for cand in cands:
                         if psnr(jpeg_decode(store.get(cand)), plane) >= floor:
                             sid = cand
