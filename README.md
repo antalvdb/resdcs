@@ -44,31 +44,42 @@ store.
 ## Results on a real film
 
 [Tears of Steel](https://mango.blender.org/) (Blender Foundation, CC-BY;
-12 min 14 s, live action, 720p source), default settings, empty store:
+12 min 14 s, live action, 720p source), 17,620 frames at 680x550 and 24 fps,
+each run into an empty store, at three values of `--target-bytes`:
 
-| | |
-|---|---|
-| Frames | 17,620 at 680x550, 24 fps |
-| Key | 7.32 KB (211 KB as plain 24-bit numbers, 28.9:1) |
-| Store | 245 MB, 61,664 snippets, mean 4.75 KB per video snippet |
-| Reuse | 8,030 near-duplicate and 786 exact, out of 70,480 references |
-| Quality | 28.7 dB average PSNR against the source, worst frame 21 dB |
-| Encode time | 467 s on one core (about 38 frames per second); about 6 times faster on 10 cores |
-| 16 movies at once | 3,807 snippets/s on one thread; 1,536 needed |
+| | 5000 (default) | 10000 | 50000 |
+|---|---|---|---|
+| Key | 7.32 KB | 4.59 KB | 624 bytes |
+| Store | 245 MB | 492 MB | 2.47 GB |
+| Mean video snippet | 4.75 KB | 9.75 KB | 47.1 KB |
+| Near-duplicate reuse (of 70,480 references) | 8,030 | 5,210 | 505 |
+| Quality, mean PSNR (worst frame) | 30.7 dB (20.3) | 35.1 dB (21.6) | 46.8 dB (30.9) |
+| Look | soft, blocky | far less blocky | looks great |
+| Encode time, 10 cores | not measured (467 s on one core) | 90 s | 111 s |
+| 16 movies at once, one thread (1,536 snippets/s needed) | 3,713 | 3,332 | 1,986 |
+| Store for a 90-minute film, extrapolated | 1.8 GB | 3.6 GB | 18 GB |
 
-Measured on an Apple-silicon laptop. Against the blog post's assumptions:
+PSNR is computed on the rebuilt RGB frames against the source scaled to the
+store's frame size. In every run 786 references were exact reuse (black
+frames, silence). The key as plain 24-bit numbers is 211 KB. Measured on an
+Apple-silicon laptop; the 16-movie figures were taken while a video was
+playing on the same machine.
 
-- The key fits a 512 KB card easily; at this rate a 90-minute film needs
-  about 54 KB.
-- The store grows by about 1.8 GB per 90 minutes, so 4 GB holds about two
-  films.
-- About 12% of references reused a snippet, nearly all within the same film
-  (static shots, black frames).
-- 5 KB is close to the smallest JPEG possible for a 680x550 component, so the
-  picture is soft and blocky. On a 30-second excerpt, `--target-bytes 10000`
-  gave 36.8 dB against 31.8 dB at 5000.
-- Rebuilding every frame of 16 movies from the memory-mapped store runs at
-  about 2.5 times real time on one thread.
+Against the blog post's assumptions:
+
+- The key fits a 512 KB card easily at every setting; at 5 KB per snippet a
+  90-minute film needs a key of about 54 KB.
+- The film is in the store. At 5 KB per snippet 4 GB holds about two
+  90-minute films; at the quality that looks good, it holds twenty minutes.
+- At 5 KB about 12% of references reused a snippet, nearly all within the
+  same film (static shots, black frames). At higher quality near-duplicates
+  stop being good enough and reuse falls away.
+- The key gets *smaller* as quality goes up: with less reuse, snippet numbers
+  simply count upwards, which compresses to almost nothing.
+- 5 KB is close to the smallest JPEG possible for a 680x550 component, which
+  is why the default looks soft and blocky.
+- Rebuilding every frame of 16 movies from the memory-mapped store keeps up
+  with real time on one thread at all three settings.
 
 ## Install and use
 
