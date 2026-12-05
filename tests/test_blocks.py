@@ -18,6 +18,21 @@ def clip(tmp_path_factory):
     return path
 
 
+@pytest.fixture(scope="module")
+def sound_clip(tmp_path_factory):
+    path = str(tmp_path_factory.mktemp("src") / "sound.mp4")
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y",
+         "-f", "lavfi", "-i", "testsrc2=size=640x480:rate=24:duration=5",
+         "-f", "lavfi", "-i",
+         "sine=frequency=330:duration=5,volume=4,tremolo=f=3:d=0.8",
+         "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p",
+         "-c:a", "aac", "-b:a", "128k", "-shortest", path],
+        check=True,
+    )
+    return path
+
+
 def test_blocks_roundtrip():
     rng = np.random.RandomState(0)
     rgb = rng.randint(0, 256, size=(550, 680, 3)).astype(np.uint8)
@@ -56,3 +71,97 @@ def test_train_encode_decode(clip, tmp_path):
                          samples=50_000, workers=2)
     with pytest.raises(ValueError):
         next(blocks.read_key(key, other))
+
+
+def test_picture_only_store(clip, tmp_path):
+    store = blocks.train([clip], str(tmp_path / "bstore"), shapes=256,
+                         samples=50_000, workers=2)
+    assert not store.has_audio
+    key = str(tmp_path / "clip.bkey")
+    stats = blocks.encode(clip, store, key, max_frames=10, workers=1)
+    assert stats.audio_snr is None and stats.audio_bytes == 0
+    reader = blocks.KeyReader(key, store)
+    assert not reader.has_audio
+    assert list(reader.audio()) == [bytes(2000)] * 10
+
+
+def test_sound_and_seeking(sound_clip, tmp_path):
+    path = str(tmp_path / "bstore")
+    silent = blocks.train([sound_clip], path, shapes=1024, samples=100_000,
+                          workers=2, audio_block=0)
+    assert not silent.has_audio
+    old_key = str(tmp_path / "old.bkey")
+    blocks.encode(sound_clip, silent, old_key, workers=2)
+
+    # adding sound afterwards keeps earlier keys valid
+    store = blocks.train_audio([sound_clip], path, shapes=2048, workers=2)
+    assert store.has_audio and store.audio_block == 4
+    assert store.store_id == silent.store_id
+    assert len(list(blocks.render_frames(old_key, store))) == 120
+
+    key = str(tmp_path / "sound.bkey")
+    stats = blocks.encode(sound_clip, store, key, workers=2)
+    assert stats.frames == 120
+    assert stats.audio_snr > 25
+    assert stats.raw_bytes == 120 * (store.blocks_per_frame + 250) * 3
+
+    reader = blocks.KeyReader(key, store)
+    assert len(reader) == 120 and len(reader.chunks) == 3
+    sound = list(reader.audio())
+    assert len(sound) == 120 and all(len(c) == 2000 for c in sound)
+    pcm = codec.read_audio(sound_clip, store)[:120 * 1000].astype(np.float64)
+    got = np.frombuffer(b"".join(sound), dtype="<i2")[:len(pcm)]
+    snr = 10 * np.log10((pcm ** 2).sum() / ((pcm - got) ** 2).sum())
+    assert abs(snr - stats.audio_snr) < 1.0
+
+    # reading from the middle, and round and round
+    rows = list(reader.video())
+    assert len(rows) == 120
+    for start in (0, 47, 48, 100):
+        part = list(reader.video(start))
+        assert len(part) == 120 - start
+        assert np.array_equal(part[0], rows[start])
+        assert list(reader.audio(start)) == sound[start:]
+    wrapped = reader.video(100, wrap=True)
+    for want in rows[100:] + rows[:30]:
+        assert np.array_equal(next(wrapped), want)
+    wrapped.close()
+
+
+def test_small_frames_and_grid(sound_clip, tmp_path):
+    store = blocks.train([sound_clip], str(tmp_path / "bstore"), shapes=1024,
+                         samples=100_000, workers=2)
+    key = str(tmp_path / "sound.bkey")
+    blocks.encode(sound_clip, store, key, max_frames=30, workers=1)
+    row = next(blocks.KeyReader(key, store).video(12))
+    full = store.decode_frame(row)
+    for scale, shape in ((2, (275, 340, 3)), (4, (138, 170, 3)),
+                         (8, (69, 85, 3))):
+        small = store.decode_frame(row, scale)
+        assert small.shape == shape
+        # the small frame is the full frame averaged down
+        h, w = shape[0] * scale, shape[1] * scale
+        pad = np.pad(full, ((0, h - 550), (0, w - 680), (0, 0)), mode="edge")
+        mean = pad.reshape(shape[0], scale, shape[1], scale, 3).mean(axis=(1, 3))
+        inner = (slice(0, 550 // scale), slice(0, 680 // scale))
+        assert np.abs(small[inner].astype(float) - mean[inner]).mean() < 1.5
+
+    out = str(tmp_path / "grid.nut")
+    player = ["ffmpeg", "-v", "error", "-y", "-i", "-", "-c", "copy", out]
+    sent = blocks.play_grid([key], store, movies=4, scale=2, player=player)
+    assert sent == 30
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries",
+         "stream=codec_type,width,height", "-of", "csv=p=0", out],
+        stdout=subprocess.PIPE, check=True).stdout.decode()
+    assert "video,680,550" in probe and "audio" in probe
+
+    sent = blocks.play(key, store, start=0.5, player=player)
+    assert sent == 18
+
+    mp4 = str(tmp_path / "out.mp4")
+    assert blocks.decode(key, store, mp4) == 30
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type",
+         "-of", "csv=p=0", mp4], stdout=subprocess.PIPE, check=True)
+    assert sorted(probe.stdout.decode().split()) == ["audio", "video"]

@@ -189,21 +189,29 @@ block of one colour component, and the store is a fixed library of blocks
 that is learned once and never grows. Every block of every frame is replaced
 by the 24-bit number of the library block most like it: 8 bits for the
 block's average brightness, 16 bits for one of 65,536 shapes, so 16.7
-million addressable blocks from 8.4 MB on disk. Picture only; no audio.
+million addressable blocks from 8.4 MB on disk.
+
+Sound is coded the same way from a second library in the same store: a
+sound snippet is 4 samples (1/6000 s), and its 24-bit number is 8 bits of
+loudness and 16 bits for one of 65,536 wave shapes (0.5 MB on disk).
 
     resdcs blocks-train a.mp4 b.mp4 c.mp4 -o blockstore
     resdcs blocks-encode d.mp4 -s blockstore -o d.bkey
     resdcs blocks-play d.bkey -s blockstore
+    resdcs blocks-play a.bkey b.bkey c.bkey d.bkey -s blockstore   # grid
+    resdcs blocks-play d.bkey -s blockstore --movies 16            # 16 at once
 
 Store learned from Tears of Steel, Sintel and Payload (48 s); Cosmos
 Laundromat was not used for learning:
 
-| | In the store's learning set | Quality, mean PSNR (worst frame) | Key | Key per frame |
-|---|---|---|---|---|
-| Tears of Steel | yes | 34.2 dB (23.7) | 275 MB | 15.6 KB |
-| Sintel | yes | 37.5 dB (22.6) | 317 MB | 14.9 KB |
-| Payload | yes | 41.7 dB (25.7) | 237 MB | 9.2 KB |
-| Cosmos Laundromat | no | 38.1 dB (24.7) | 219 MB | 12.5 KB |
+| | In the store's learning set | Picture, mean PSNR (worst frame) | Sound, signal-to-noise | Key | of which sound | Key per frame |
+|---|---|---|---|---|---|---|
+| Tears of Steel | yes | 34.2 dB (23.7) | 34.0 dB | 286 MB | 11.7 MB | 16.2 KB |
+| Sintel | yes | 37.5 dB (22.6) | 35.8 dB | 331 MB | 13.7 MB | 15.5 KB |
+| Payload | yes | 41.7 dB (25.7) | 36.8 dB | 254 MB | 16.6 MB | 9.8 KB |
+| Cosmos Laundromat | no | 38.1 dB (24.7) | 36.1 dB | 231 MB | 11.5 MB | 13.2 KB |
+
+The remaining figures in this section are for the picture alone.
 
 This store is shared for real: one 8.4 MB library serves all four films,
 including one it has never seen, at better quality than the 10 KB
@@ -249,6 +257,14 @@ Other settings, on Cosmos Laundromat:
   (`--hysteresis`, default 0.1) trades a little quality for a smaller key:
   on the first 100 seconds, 10.2 KB per frame at 0, 9.1 at 0.1, 7.2 at 1.0
   (41.1, 41.1 and 40.4 dB).
+- Sound: 4-sample blocks cost about 125 kbit/s of key, small next to the
+  picture's 2 to 3 Mbit/s. 8-sample blocks halve that but leave an audible
+  hiss: 20.9 dB on Tears of Steel and 26.1 dB on Cosmos Laundromat, against
+  34.0 and 36.1 dB. With 4 samples the 24-bit number replaces only 64 bits
+  of sound, so here too the library does little of the work.
+- Grid view: tiles are built directly at reduced size from shapes that were
+  shrunk beforehand. On a 10-core laptop, 16 films at half size are rebuilt
+  at 63 frames per second where 24 are needed, and four at full size at 83.
 - For reference, H.264 (x264, medium preset) at the same frame size reaches
   39.2 dB in 24 MB and 41.2 dB in 67 MB, with no shared store beyond the
   decoder itself. The block key needs 219 MB for 38.1 dB.

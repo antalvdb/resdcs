@@ -94,11 +94,32 @@ def cmd_blocks_train(args):
     store = blocks.train(
         args.films, args.output, block=args.block, shapes=args.shapes,
         samples=args.samples, workers=args.workers,
+        audio_block=args.audio_block,
         log=None if args.quiet else lambda m: sys.stderr.write(m + "\n"))
     print("block store %s: %d shapes of %dx%d pixels, %s on disk, "
           "%d blocks addressable"
           % (args.output, len(store), store.block, store.block,
              _size(store.size_bytes), store.addressable))
+    _print_sound(store)
+
+
+def _print_sound(store):
+    if store.has_audio:
+        print("sound      %d wave shapes of %d samples, %d sound blocks "
+              "addressable"
+              % (store.audio_shapes, store.audio_block,
+                 255 * store.audio_shapes))
+    else:
+        print("sound      none: this store is picture only")
+
+
+def cmd_blocks_audio(args):
+    blocks.train_audio(
+        args.films, args.store, block=args.audio_block, workers=args.workers,
+        log=None if args.quiet else lambda m: sys.stderr.write(m + "\n"))
+    store = blocks.BlockStore(args.store)
+    print("block store %s: now %s on disk" % (args.store, _size(store.size_bytes)))
+    _print_sound(store)
 
 
 def cmd_blocks_encode(args):
@@ -125,6 +146,11 @@ def cmd_blocks_encode(args):
           % (args.store, len(store), _size(store.size_bytes)))
     print("quality    mean PSNR %.1f dB, worst frame %.1f dB"
           % (sum(scores) / len(scores), min(scores)))
+    if stats.audio_snr is not None:
+        print("sound      signal-to-noise %.1f dB, %s of the key"
+              % (stats.audio_snr, _size(stats.audio_bytes)))
+    elif not store.has_audio:
+        print("sound      none: this store is picture only")
     print("key        %s: %s (raw 24-bit sequence: %s, ratio %.1f:1), "
           "%s per frame"
           % (key_path, _size(stats.stored_bytes), _size(stats.raw_bytes),
@@ -137,14 +163,20 @@ def cmd_blocks_encode(args):
 
 def cmd_blocks_play(args):
     store = blocks.BlockStore(args.store)
-    blocks.play(args.key, store, title=os.path.basename(args.key))
+    movies = args.movies or len(args.keys)
+    if movies == 1:
+        blocks.play(args.keys[0], store, start=args.start,
+                    title=os.path.basename(args.keys[0]))
+    else:
+        blocks.play_grid(args.keys, store, movies=movies, start=args.start,
+                         scale=args.scale, title="%d films at once" % movies)
 
 
 def cmd_blocks_decode(args):
     store = blocks.BlockStore(args.store)
     out = args.output or os.path.splitext(args.key)[0] + ".decoded.mp4"
     n = blocks.decode(args.key, store, out, crf=args.crf)
-    print("wrote %s (%d frames, picture only)" % (out, n))
+    print("wrote %s (%d frames)" % (out, n))
 
 
 def cmd_info(args):
@@ -280,13 +312,27 @@ def main(argv=None):
                    help="number of block shapes to keep (at most 65536)")
     s.add_argument("--samples", type=int, default=6_000_000,
                    help="sample blocks to learn from")
+    s.add_argument("--audio-block", type=int, default=4,
+                   help="samples per sound block (0: picture only)")
     s.add_argument("-j", "--workers", type=int)
     s.add_argument("-q", "--quiet", action="store_true")
     s.set_defaults(func=cmd_blocks_train)
 
     s = sub.add_parser(
+        "blocks-audio",
+        help="experimental: learn (again) the sound library of a block "
+             "store; keys made earlier stay valid")
+    s.add_argument("films", nargs="+")
+    s.add_argument("-s", "--store", required=True)
+    s.add_argument("--audio-block", type=int, default=4,
+                   help="samples per sound block")
+    s.add_argument("-j", "--workers", type=int)
+    s.add_argument("-q", "--quiet", action="store_true")
+    s.set_defaults(func=cmd_blocks_audio)
+
+    s = sub.add_parser(
         "blocks-encode",
-        help="experimental: encode a movie's picture against a block store")
+        help="experimental: encode a movie against a block store")
     s.add_argument("movie")
     s.add_argument("-s", "--store", required=True)
     s.add_argument("-o", "--output", help="key file (default: <movie>.bkey)")
@@ -299,9 +345,16 @@ def main(argv=None):
     s.set_defaults(func=cmd_blocks_encode)
 
     s = sub.add_parser("blocks-play",
-                       help="experimental: play a block key (picture only)")
-    s.add_argument("key")
+                       help="experimental: play block keys in a window")
+    s.add_argument("keys", nargs="+", metavar="key")
     s.add_argument("-s", "--store", required=True)
+    s.add_argument("--start", type=float, default=0.0,
+                   help="start this many seconds into the movie")
+    s.add_argument("--movies", type=int,
+                   help="play this many films at once in a grid (default: "
+                        "one per key)")
+    s.add_argument("--scale", type=int, choices=(1, 2, 4, 8), default=2,
+                   help="show grid tiles at 1/SCALE size (default 2)")
     s.set_defaults(func=cmd_blocks_play)
 
     s = sub.add_parser("blocks-decode",
