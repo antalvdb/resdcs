@@ -165,3 +165,59 @@ def test_small_frames_and_grid(sound_clip, tmp_path):
         ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type",
          "-of", "csv=p=0", mp4], stdout=subprocess.PIPE, check=True)
     assert sorted(probe.stdout.decode().split()) == ["audio", "video"]
+
+
+def test_predicted_key(sound_clip, tmp_path):
+    store = blocks.train([sound_clip], str(tmp_path / "bstore"), shapes=2048,
+                         samples=200_000, workers=2)
+    plain = str(tmp_path / "plain.bkey")
+    key = str(tmp_path / "predicted.bkey")
+    base = blocks.encode(sound_clip, store, plain, workers=2)
+    stats = blocks.encode(sound_clip, store, key, workers=2, predict=True,
+                          threshold=4.0)
+    assert stats.frames == 120
+    assert stats.stored_bytes < base.stored_bytes
+    assert np.mean(stats.scores) > np.mean(base.scores) - 1.0
+    parts = stats.parts
+    assert parts["blocks"] == 120 * 3 * 70 * 86
+    assert 0 < parts["corrected"] + parts["replaced"] < parts["blocks"]
+
+    reader = blocks.KeyReader(key, store)
+    assert reader.predicted and len(reader) == 120 and reader.has_audio
+    with pytest.raises(ValueError):
+        next(reader.video())
+    frames = list(reader.pictures())
+    assert len(frames) == 120 and frames[0].shape == (550, 680, 3)
+    # the decoder rebuilds exactly what the encoder measured
+    scores = [codec.psnr(a, b)
+              for a, b in zip(frames, codec.read_frames(sound_clip, store))]
+    assert np.allclose(scores, stats.scores)
+    # starting inside a chunk, wrapping, and small tiles
+    part = reader.pictures(70, wrap=True)
+    for want in frames[70:] + frames[:5]:
+        assert np.array_equal(next(part), want)
+    part.close()
+    assert next(reader.pictures(70, scale=2)).shape == (275, 340, 3)
+    assert list(reader.audio(70)) == list(blocks.KeyReader(plain, store).audio(70))
+
+    out = str(tmp_path / "grid.nut")
+    player = ["ffmpeg", "-v", "error", "-y", "-i", "-", "-c", "copy", out]
+    assert blocks.play_grid([key, plain], store, movies=4, player=player) == 120
+
+
+def test_motion_search():
+    from resdcs import motion
+    shim = type("S", (), dict(block=8, width=680, height=550, _S=None))()
+    coder = motion.Coder(shim)
+    rng = np.random.RandomState(3)
+    big = rng.randint(0, 256, size=(coder.H + 32, coder.W + 32)).astype(np.float32)
+    big = np.asarray(__import__("cv2").GaussianBlur(big, (0, 0), 3)).astype(np.int32) * 3
+    ref = big[16:16 + coder.H, 16:16 + coder.W]
+    for dy, dx in ((0, 0), (3, -5), (-8, 8), (1, 0)):
+        cur = big[16 + dy:16 + dy + coder.H, 16 + dx:16 + dx + coder.W]
+        mv = coder.estimate(cur, ref)
+        inner = mv[1:-1, 1:-1].reshape(-1, 2)
+        assert (inner == (dy, dx)).all(axis=1).mean() > 0.9
+        moved = coder.compensate(coder._border(ref), mv.astype(np.int32))
+        assert np.array_equal(moved[32:-32, 32:-32], cur[32:-32, 32:-32]) or \
+            np.abs(moved[32:-32, 32:-32] - cur[32:-32, 32:-32]).mean() < 1

@@ -133,7 +133,8 @@ def cmd_blocks_encode(args):
     stats = blocks.encode(
         args.movie, store, key_path, hysteresis=args.hysteresis,
         max_frames=args.max_frames, workers=args.workers,
-        progress=None if args.quiet else progress)
+        progress=None if args.quiet else progress,
+        predict=args.predict, threshold=args.threshold)
     if not args.quiet:
         sys.stderr.write("\n")
     if not stats.frames:
@@ -146,6 +147,15 @@ def cmd_blocks_encode(args):
           % (args.store, len(store), _size(store.size_bytes)))
     print("quality    mean PSNR %.1f dB, worst frame %.1f dB"
           % (sum(scores) / len(scores), min(scores)))
+    if args.predict:
+        parts = stats.parts
+        print("predicted  %.1f%% of blocks corrected, %.1f%% replaced, the "
+              "rest copied; key holds %s of motion vectors, %s of modes, "
+              "%s of numbers"
+              % (100.0 * parts["corrected"] / parts["blocks"],
+                 100.0 * parts["replaced"] / parts["blocks"],
+                 _size(parts["vectors"]), _size(parts["modes"]),
+                 _size(parts["numbers"])))
     if stats.audio_snr is not None:
         print("sound      signal-to-noise %.1f dB, %s of the key"
               % (stats.audio_snr, _size(stats.audio_bytes)))
@@ -339,6 +349,14 @@ def main(argv=None):
     s.add_argument("--hysteresis", type=float, default=0.1,
                    help="keep a block's previous number when it is at most "
                         "this fraction worse than the best (0 = never)")
+    s.add_argument("--predict", action="store_true",
+                   help="predict each frame from the one before, with "
+                        "motion, and send numbers only for blocks that "
+                        "need them")
+    s.add_argument("--threshold", type=float, default=32.0,
+                   help="with --predict: mean squared error per pixel a "
+                        "block's number must take away to be sent "
+                        "(higher: smaller key, lower quality)")
     s.add_argument("--max-frames", type=int)
     s.add_argument("-j", "--workers", type=int)
     s.add_argument("-q", "--quiet", action="store_true")

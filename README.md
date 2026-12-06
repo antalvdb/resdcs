@@ -280,14 +280,81 @@ Other settings, on Cosmos Laundromat:
   shrunk beforehand. On a 10-core laptop, 16 films at half size are rebuilt
   at 63 frames per second where 24 are needed, and four at full size at 83.
 - For reference, H.264 (x264, medium preset) at the same frame size reaches
-  39.2 dB in 24 MB and 41.2 dB in 67 MB, with no shared store beyond the
+  38.4 dB in 13 MB and 40.4 dB in 24 MB, with no shared store beyond the
   decoder itself. The block key needs 219 MB for 38.1 dB.
 
 So snippets can be shared between films or keys can be tiny, but not both.
 Whole components give tiny keys and a store that is the films themselves;
 small blocks give a store that suits any film and keys that are the films
 themselves. Either way the film's information is somewhere, and a standard
-codec stores it about ten times more compactly than either.
+codec stores it about seven to eighteen times more compactly than these
+block keys.
+
+## Predicting each frame from the one before (experimental)
+
+Standard video coders get most of their saving from the film's resemblance
+to itself a moment ago. `resdcs/motion.py` adds that to block keys. The
+decoder keeps the frame it showed last; each new frame starts as a copy of
+it, moved around in 16x16 squares (one motion vector per square, found by
+search over 8 pixels each way). Each 8x8 block of that copy is then left as
+it is (nothing is sent), corrected (a 24-bit number names a library block
+that is added to it), or replaced (a 24-bit number names a library block, as
+before). The store is the same one; nothing in it changes.
+
+    resdcs blocks-encode d.mp4 -s blockstore -o d.bkey --predict
+    resdcs blocks-encode d.mp4 -s blockstore -o d.bkey --predict --threshold 8
+    resdcs blocks-play d.bkey -s blockstore
+
+A number is sent only when it takes away more squared error than
+`--threshold` allows (default 32, per pixel), which sets the trade between
+key size and quality. Four full films, picture part of the key:
+
+| | Each frame on its own | Predicted | Smaller by | H.264 at the predicted key's quality |
+|---|---|---|---|---|
+| Tears of Steel | 275 MB, 34.2 dB | 131 MB, 35.6 dB | 2.1x | about 27 MB |
+| Sintel | 317 MB, 37.5 dB | 128 MB, 37.4 dB | 2.5x | about 20 MB |
+| Payload | 237 MB, 41.7 dB | 64 MB, 40.9 dB | 3.7x | about 21 MB |
+| Cosmos Laundromat | 219 MB, 38.1 dB | 87 MB, 39.1 dB | 2.5x | about 16 MB |
+
+(The H.264 sizes are read off between two x264 runs at neighbouring quality
+settings.) Prediction halves the keys or better and narrows the distance to
+H.264 from 7-18x to 3-6x. In the predicted keys 86 to 95% of all blocks are
+plain copies. Of Tears of Steel's 131 MB, 108 MB is block numbers, 17 MB
+says which blocks have one, and 6 MB is motion vectors.
+
+Size against quality on the first 100 seconds, picture key per frame:
+
+| Cosmos Laundromat | Quality | Key per frame | | Tears of Steel | Quality | Key per frame |
+|---|---|---|---|---|---|---|
+| each frame on its own | 41.1 dB | 9.1 KB | | each frame on its own | 36.7 dB | 11.9 KB |
+| predicted, threshold 1 | 44.0 dB | 8.9 KB | | predicted, threshold 1 | 40.1 dB | 12.8 KB |
+| predicted, threshold 8 | 43.0 dB | 5.2 KB | | predicted, threshold 8 | 39.5 dB | 8.3 KB |
+| predicted, threshold 32 | 41.8 dB | 3.2 KB | | predicted, threshold 32 | 38.3 dB | 5.3 KB |
+| H.264, crf 28 | 43.5 dB | 1.0 KB | | H.264, crf 23 | 39.1 dB | 2.2 KB |
+| H.264, crf 33 | 41.5 dB | 0.5 KB | | H.264, crf 28 | 37.4 dB | 1.2 KB |
+
+With a low threshold prediction buys quality instead of size: a still
+region is corrected again and again, each time with another library block,
+and ends up 3 dB better than one library block can make it.
+
+What it costs:
+
+- A frame is no longer a list of lookups. It needs the frame before it, so
+  playback starts at the beginning of a chunk (every 48 frames, where all
+  blocks are sent in full) and runs forward from there. Chunks of 240 frames
+  make the key only 3 to 5% smaller.
+- Encoding takes about 1.6 times as long (the motion search).
+- Decoding is, if anything, faster, because most of each frame is left
+  alone: one film is rebuilt at about 450 frames per second and a 16-film
+  grid at 47, where 24 are needed.
+
+The remaining distance to H.264 has known causes: whole-pixel motion only,
+no prediction from within the same frame, no smoothing of block edges, and
+24 bits spent on every block that needs anything, where a standard coder
+spends a few bits on most. Closing it would mean rebuilding a standard coder
+piece by piece. What is left of the original idea at that point is the
+library of shapes in the place where a standard coder has its transform, and
+the earlier tables show that the library is the part that matters least.
 
 ## Install and use
 

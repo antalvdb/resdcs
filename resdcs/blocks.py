@@ -43,12 +43,14 @@ from collections import deque
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from types import SimpleNamespace
 
+import cv2
 import numpy as np
 
 from . import codec
 
 MAGIC = b"SDCB"
 VERSION = 2  # version 1 keys (picture only) can still be read
+PREDICTED = 3  # keys that predict each frame from the one before (motion.py)
 _HEADER = struct.Struct("<4sBBHII16s")
 _CHUNK_V1 = struct.Struct("<II")
 _CHUNK = struct.Struct("<III")
@@ -520,7 +522,31 @@ def _encode_chunk(frames, pcm, hysteresis):
         signal = float((x * x).sum())
         noise = float(((x - store.decode_audio(acodes)) ** 2).sum())
         sound = _pack_audio(acodes.reshape(len(frames), -1))
-    return _pack(codes), sound, len(frames), scores, changed, signal, noise
+    return (_pack(codes), sound, len(frames), scores, changed, signal, noise,
+            None)
+
+
+def _encode_sound(store, pcm, frames):
+    if pcm is None:
+        return b"", 0.0, 0.0
+    acodes = store.encode_audio(pcm)
+    x = pcm.astype(np.float64)
+    noise = float(((x - store.decode_audio(acodes)) ** 2).sum())
+    return _pack_audio(acodes.reshape(frames, -1)), float((x * x).sum()), noise
+
+
+def _encode_chunk_predicted(frames, pcm, threshold):
+    from . import motion
+    global _worker_coder
+    store = _worker_store
+    if _worker_coder is None:
+        _worker_coder = motion.Coder(store)
+    blob, scores, info = _worker_coder.encode_chunk(frames, threshold)
+    sound, signal, noise = _encode_sound(store, pcm, len(frames))
+    return blob, sound, len(frames), scores, 0, signal, noise, info
+
+
+_worker_coder = None
 
 
 class BlockEncodeStats:
@@ -535,6 +561,9 @@ class BlockEncodeStats:
         self.changed = 0
         self.compared = 0
         self.seconds = 0.0
+        # predicted keys only: bytes per stream and blocks per mode
+        self.parts = dict(vectors=0, modes=0, numbers=0, corrected=0,
+                          replaced=0, blocks=0)
 
     @property
     def audio_snr(self):
@@ -545,13 +574,30 @@ class BlockEncodeStats:
 
 
 def encode(src, store, key_path, hysteresis=0.1, max_frames=None,
-           workers=None, progress=None):
+           workers=None, progress=None, predict=False, threshold=32.0,
+           chunk_frames=None):
     """Encode `src` against a block store into `key_path`: the picture, and
-    the sound when the store has a sound library."""
+    the sound when the store has a sound library.
+
+    With `predict` each frame is predicted from the one before (see
+    motion.py); `threshold` is then the mean squared error per pixel that a
+    block's number must take away to be sent.
+
+    The key is written in chunks of `chunk_frames` frames (default 48).
+    Playback can start at any frame, but a predicted key has to be rebuilt
+    from the start of the chunk, so longer chunks make it smaller and
+    starting slower.
+    """
+    chunk_frames = chunk_frames or CHUNK_FRAMES
     workers = workers or os.cpu_count() or 1
     stats = BlockEncodeStats()
     started = time.time()
     nblk = store.blocks_per_frame
+    version, job, setting = VERSION, _encode_chunk, hysteresis
+    if predict:
+        from . import motion
+        nblk = motion.Coder(store).nblk
+        version, job, setting = PREDICTED, _encode_chunk_predicted, threshold
     spf = store.samples_per_frame
     audio = codec.read_audio(src, store, max_frames) if store.has_audio else None
 
@@ -559,7 +605,7 @@ def encode(src, store, key_path, hysteresis=0.1, max_frames=None,
         buf = []
         for rgb in codec.read_frames(src, store, max_frames):
             buf.append(rgb)
-            if len(buf) == CHUNK_FRAMES:
+            if len(buf) == chunk_frames:
                 yield np.stack(buf)
                 buf = []
         if buf:
@@ -575,11 +621,14 @@ def encode(src, store, key_path, hysteresis=0.1, max_frames=None,
     with open(key_path, "wb") as f, ProcessPoolExecutor(
             max_workers=workers, initializer=_init_worker,
             initargs=(store.path,)) as pool:
-        f.write(_HEADER.pack(MAGIC, VERSION, store.block, store.audio_block,
+        f.write(_HEADER.pack(MAGIC, version, store.block, store.audio_block,
                              0, nblk, store.store_id))
 
         def collect(future):
-            blob, snd, n, scores, changed, signal, noise = future.result()
+            (blob, snd, n, scores, changed, signal, noise,
+             info) = future.result()
+            for name, value in (info or {}).items():
+                stats.parts[name] += value
             f.write(_CHUNK.pack(n, len(blob), len(snd)))
             f.write(blob)
             f.write(snd)
@@ -597,7 +646,7 @@ def encode(src, store, key_path, hysteresis=0.1, max_frames=None,
         first = 0
         for chunk in chunks():
             pending.append(pool.submit(
-                _encode_chunk, chunk, sound(first, len(chunk)), hysteresis))
+                job, chunk, sound(first, len(chunk)), setting))
             first += len(chunk)
             if len(pending) >= 2 * workers:
                 collect(pending.popleft())
@@ -605,7 +654,7 @@ def encode(src, store, key_path, hysteresis=0.1, max_frames=None,
             collect(pending.popleft())
         stats.stored_bytes = f.tell()
         f.seek(0)
-        f.write(_HEADER.pack(MAGIC, VERSION, store.block, store.audio_block,
+        f.write(_HEADER.pack(MAGIC, version, store.block, store.audio_block,
                              stats.frames, nblk, store.store_id))
     stats.raw_bytes = stats.frames * (nblk + store.audio_blocks_per_frame) * 3
     stats.seconds = time.time() - started
@@ -625,8 +674,9 @@ class KeyReader:
                 raise ValueError("not an SDCS block key")
             (_, version, self.block, self.audio_block, self.frames, self.nblk,
              store_id) = _HEADER.unpack(head)
-            if version not in (1, VERSION):
+            if version not in (1, VERSION, PREDICTED):
                 raise ValueError("not an SDCS block key")
+            self.predicted = version == PREDICTED
             if store is not None and store_id != store.store_id:
                 raise ValueError("this key was not made for this store")
             if (store is not None and self.audio_block
@@ -672,8 +722,27 @@ class KeyReader:
                 return
             i = 0
 
+    def pictures(self, start=0, wrap=False, scale=1):
+        """Yield RGB frames from frame `start` on, at 1/`scale` size."""
+        store = self.store
+        if not self.predicted:
+            for row in self.video(start, wrap):
+                yield store.decode_frame(row, scale)
+            return
+        from . import motion
+        coder = motion.Coder(store)
+        with open(self.path, "rb") as f:
+            for (_, n, pos, vsize, _), skip in self._from(start, wrap):
+                f.seek(pos)
+                for i, rgb in enumerate(coder.decode_chunk(f.read(vsize), n)):
+                    if i >= skip:
+                        yield _shrink(np.ascontiguousarray(rgb), scale)
+
     def video(self, start=0, wrap=False):
-        """Yield each frame's block numbers from frame `start` on."""
+        """Yield each frame's block numbers from frame `start` on (not for
+        predicted keys, whose frames depend on each other: use pictures())."""
+        if self.predicted:
+            raise ValueError("a predicted key has no numbers per frame")
         with open(self.path, "rb") as f:
             for (_, n, pos, vsize, _), skip in self._from(start, wrap):
                 f.seek(pos)
@@ -698,6 +767,19 @@ class KeyReader:
                     yield store.decode_audio(row).tobytes()
 
 
+def _shrink(rgb, scale):
+    """The frame at 1/`scale` size, by averaging."""
+    if scale == 1:
+        return rgb
+    h, w, _ = rgb.shape
+    ph, pw = -h % scale, -w % scale
+    if ph or pw:
+        rgb = np.pad(rgb, ((0, ph), (0, pw), (0, 0)), mode="edge")
+    H, W = rgb.shape[:2]
+    return cv2.resize(rgb, (W // scale, H // scale),
+                      interpolation=cv2.INTER_AREA)
+
+
 def read_key(key_path, store=None):
     """Yield (frames, blocks) arrays of picture block numbers, chunk by chunk."""
     reader = KeyReader(key_path, store)
@@ -712,8 +794,7 @@ def key_frames(key_path):
 
 
 def render_frames(key_path, store, start=0):
-    for row in KeyReader(key_path, store).video(start):
-        yield store.decode_frame(row)
+    return KeyReader(key_path, store).pictures(start)
 
 
 def render_audio(key_path, store, start=0):
@@ -725,8 +806,7 @@ def play(key_path, store, start=0.0, title="resdcs blocks", player=None):
     """Play a block key in a window.  Returns the number of frames sent."""
     reader = KeyReader(key_path, store)
     first = max(0, min(len(reader), int(round(start * store.fps))))
-    frames = (store.decode_frame(row) for row in reader.video(first))
-    return codec._stream(frames, reader.audio(first), store.width,
+    return codec._stream(reader.pictures(first), reader.audio(first), store.width,
                          store.height, store, title, player)
 
 
@@ -751,16 +831,19 @@ def play_grid(key_paths, store, movies=16, start=0.0, scale=2,
         uses = -(-(movies - m % len(readers)) // len(readers))
         offset = first if m == 0 else (
             first + turn * len(reader) // uses) % len(reader)
-        tiles.append(reader.video(offset, wrap=True))
+        tiles.append(reader.pictures(offset, wrap=True, scale=scale))
     total = len(readers[0]) - first
 
     def build(args):
         canvas, m = args
         y, x = (m // cols) * th, (m % cols) * tw
-        canvas[y:y + th, x:x + tw] = store.decode_frame(next(tiles[m]), scale)
+        canvas[y:y + th, x:x + tw] = next(tiles[m])
 
     store.decode_frame(np.zeros(store.blocks_per_frame, np.uint32), scale)
-    pool = ThreadPoolExecutor(max_workers=min(movies, os.cpu_count() or 1))
+    # rebuilding a predicted tile is many small steps, which threads only
+    # slow down beyond two
+    limit = 2 if any(r.predicted for r in readers) else os.cpu_count() or 1
+    pool = ThreadPoolExecutor(max_workers=min(movies, limit))
 
     def frames():
         for _ in range(total):
@@ -797,8 +880,8 @@ def decode(key_path, store, out_path, crf=18):
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
         n = 0
         try:
-            for row in reader.video():
-                proc.stdin.write(store.decode_frame(row).tobytes())
+            for rgb in reader.pictures():
+                proc.stdin.write(rgb.tobytes())
                 n += 1
         finally:
             proc.stdin.close()
