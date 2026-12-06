@@ -1,0 +1,19 @@
+# Experiments for the paper
+
+Scripts behind Sections 4.5 and 4.6 of `paper/resdcs.tex`. Run them from the
+repository root with the package on the path, for example
+`PYTHONPATH=.:experiments python3 experiments/frozen_memory.py ...`.
+Results are appended to JSON-lines files in `results/`.
+
+| Script | What it measures |
+|---|---|
+| `tradeoff_blocks.py` | Key size against quality for block libraries of different sizes and block sizes, shared or learned from the film itself, with prediction |
+| `tradeoff_tiles.py` | Store and key when frame components are cut into tiles that are stored and reused like whole components; then a second film into the same store |
+| `reference_x264.py` | H.264 (x264, medium) on the same frames, measured the same way |
+| `frozen_memory.py` | An unseen film rebuilt from a frozen memory of another film's fragments, at seven fragment sizes; also draws `paper/figures/frozen_memory.png` |
+| `tradeoff_summary.py` | Interpolates the results at common qualities and writes the plot data in `paper/figures/` |
+
+The runs in `results/` used the first three minutes of Tears of Steel as the
+film, three minutes of Sintel from 2:00 as the second film, and Sintel,
+Payload and Cosmos Laundromat to learn the shared libraries. The films are
+not in the repository; see the film credits in the main README.

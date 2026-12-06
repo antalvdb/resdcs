@@ -1,5 +1,7 @@
-% All entries were written from memory while drafting and must be checked
-% against the publications before submission.
+% The entries in this first block were written from memory and then checked
+% against Crossref, publisher, arXiv, ITU and RFC pages on 6 December 2026.
+% Not confirmed: page numbers of NeurIPS papers, the place of publication
+% of Smit (2004), first names in some 1980s IEEE records.
 
 @misc{vandenbosch2006,
   author = {van den Bosch, Antal},
@@ -10,7 +12,7 @@
 
 @book{smit2004,
   author = {Smit, Eric},
-  title = {De Broncode},
+  title = {De broncode: Het ware verhaal van een wereldschokkende uitvinding},
   publisher = {Podium},
   address = {Amsterdam},
   year = {2004}
@@ -20,7 +22,8 @@
   author = {Daelemans, Walter and van den Bosch, Antal},
   title = {Memory-Based Language Processing},
   publisher = {Cambridge University Press},
-  year = {2005}
+  year = {2005},
+  doi = {10.1017/CBO9780511486579}
 }
 
 @article{lbg1980,
@@ -30,14 +33,16 @@
   volume = {28},
   number = {1},
   pages = {84--95},
-  year = {1980}
+  year = {1980},
+  doi = {10.1109/TCOM.1980.1094577}
 }
 
 @book{gersho1992,
   author = {Gersho, Allen and Gray, Robert M.},
   title = {Vector Quantization and Signal Compression},
   publisher = {Kluwer Academic Publishers},
-  year = {1992}
+  year = {1992},
+  doi = {10.1007/978-1-4615-3626-0}
 }
 
 @article{nasrabadi1988,
@@ -47,7 +52,8 @@
   volume = {36},
   number = {8},
   pages = {957--971},
-  year = {1988}
+  year = {1988},
+  doi = {10.1109/26.3776}
 }
 
 @article{sabin1984,
@@ -57,7 +63,8 @@
   volume = {32},
   number = {3},
   pages = {474--488},
-  year = {1984}
+  year = {1984},
+  doi = {10.1109/TASSP.1984.1164346}
 }
 
 @article{wiegand1999,
@@ -67,7 +74,8 @@
   volume = {9},
   number = {1},
   pages = {70--84},
-  year = {1999}
+  year = {1999},
+  doi = {10.1109/76.744276}
 }
 
 @article{wiegand2003,
@@ -77,14 +85,17 @@
   volume = {13},
   number = {7},
   pages = {560--576},
-  year = {2003}
+  year = {2003},
+  doi = {10.1109/TCSVT.2003.815165}
 }
 
 @techreport{bjontegaard2001,
   author = {Bj{\o}ntegaard, Gisle},
   title = {Calculation of average {PSNR} differences between {RD}-curves},
-  institution = {ITU-T SG16 Q.6 (VCEG)},
+  institution = {ITU-T SG16 Q.6, Video Coding Experts Group (VCEG)},
   number = {VCEG-M33},
+  address = {Austin, Texas},
+  month = apr,
   year = {2001}
 }
 
@@ -96,23 +107,25 @@
 }
 
 @inproceedings{yu2024,
-  author = {Yu, Lijun and others},
-  title = {Language model beats diffusion: Tokenizer is key to visual generation},
+  author = {Yu, Lijun and Lezama, Jos{\'e} and Gundavarapu, Nitesh B. and Versari, Luca and Sohn, Kihyuk and Minnen, David and Cheng, Yong and Birodkar, Vighnesh and Gupta, Agrim and Gu, Xiuye and Hauptmann, Alexander G. and Gong, Boqing and Yang, Ming-Hsuan and Essa, Irfan and Ross, David A. and Jiang, Lu},
+  title = {Language model beats diffusion -- Tokenizer is key to visual generation},
   booktitle = {International Conference on Learning Representations},
   year = {2024}
 }
 
 @misc{rfc9842,
   author = {Meenan, Patrick and Weiss, Yoav},
+  note = {Editors},
   title = {Compression Dictionary Transport},
   howpublished = {RFC 9842},
   year = {2025}
 }
 
 @misc{x264,
-  author = {{VideoLAN}},
-  title = {x264, a free {H.264/AVC} encoder},
-  howpublished = {\url{https://www.videolan.org/developers/x264.html}}
+  author = {{x264 project}},
+  title = {x264: {H.264/MPEG-4 AVC} encoder},
+  howpublished = {Software, VideoLAN, \url{https://www.videolan.org/developers/x264.html}},
+  note = {State the version used}
 }
 
 @misc{resdcs,
@@ -120,4 +133,308 @@
   title = {resdcs: Re-imagined {S}loot {D}igital {C}oding {S}ystem},
   year = {2026},
   howpublished = {\url{https://github.com/antalvdb/resdcs}}
+}
+
+% ---- Added after the literature search of 6 December 2026.  Details were
+% ---- confirmed on index, publisher, patent or author pages unless a note
+% ---- says otherwise; click through each DOI once before submission.
+
+@article{murakami1982,
+  author = {Murakami, T. and Asai, K. and Yamazaki, E.},
+  title = {Vector quantiser of video signals},
+  journal = {Electronics Letters},
+  volume = {18}, number = {23}, pages = {1005--1006}, year = {1982},
+  doi = {10.1049/el:19820688}
+}
+
+@inproceedings{gersho1982,
+  author = {Gersho, Allen and Ramamurthi, Bhaskar},
+  title = {Image coding using vector quantization},
+  booktitle = {Proc. IEEE ICASSP},
+  pages = {428--431}, year = {1982},
+  doi = {10.1109/ICASSP.1982.1171673}
+}
+
+@inproceedings{baker1982,
+  author = {Baker, Richard L. and Gray, Robert M.},
+  title = {Image compression using non-adaptive spatial vector quantization},
+  booktitle = {Conference Record of the 16th Asilomar Conference on Circuits, Systems, and Computers},
+  year = {1982},
+  note = {Page numbers not verified}
+}
+
+@article{buzo1980,
+  author = {Buzo, Andr{\'e}s and Gray, Jr., Augustine H. and Gray, Robert M. and Markel, John D.},
+  title = {Speech coding based upon vector quantization},
+  journal = {IEEE Transactions on Acoustics, Speech, and Signal Processing},
+  volume = {28}, number = {5}, pages = {562--574}, year = {1980},
+  doi = {10.1109/TASSP.1980.1163445}
+}
+
+@article{gray1984,
+  author = {Gray, Robert M.},
+  title = {Vector quantization},
+  journal = {IEEE ASSP Magazine},
+  volume = {1}, number = {2}, pages = {4--29}, year = {1984},
+  doi = {10.1109/MASSP.1984.1162229}
+}
+
+@article{goldberg1986seq,
+  author = {Goldberg, Morris and Sun, Huifang},
+  title = {Image sequence coding using vector quantization},
+  journal = {IEEE Transactions on Communications},
+  volume = {34}, number = {7}, pages = {703--710}, year = {1986},
+  doi = {10.1109/TCOM.1986.1096600}
+}
+
+@article{goldberg1986adaptive,
+  author = {Goldberg, Morris and Boucher, Paul R. and Shlien, Seymour},
+  title = {Image compression using adaptive vector quantization},
+  journal = {IEEE Transactions on Communications},
+  volume = {34}, number = {2}, pages = {180--187}, year = {1986},
+  doi = {10.1109/TCOM.1986.1096503}
+}
+
+@inproceedings{akansu1989,
+  author = {Akansu, Ali N. and Kadur, M. S.},
+  title = {Adaptive vector quantization of video signals with motion compensation and spatial masking},
+  booktitle = {Proc. IEEE ISCAS},
+  volume = {2}, pages = {1378--1381}, year = {1989}
+}
+
+@article{watanabe1989,
+  author = {Watanabe, Hiroshi and Suzuki, Yutaka},
+  title = {64 kbit/s video coding algorithm using adaptive gain/shape vector quantization},
+  journal = {Signal Processing: Image Communication},
+  volume = {1}, number = {2}, pages = {87--102}, year = {1989},
+  doi = {10.1016/0923-5965(89)90003-9},
+  note = {DOI from one secondary index only}
+}
+
+@article{lookabaugh1993,
+  author = {Lookabaugh, Tom and Riskin, Eve A. and Chou, Philip A. and Gray, Robert M.},
+  title = {Applications of variable rate vector quantization to speech, image, and video compression},
+  journal = {IEEE Transactions on Communications},
+  volume = {41}, number = {1}, pages = {186--199}, year = {1993},
+  doi = {10.1109/26.212378}
+}
+
+@article{zeger1994,
+  author = {Zeger, Kenneth and Bist, Anurag and Linder, Tam{\'a}s},
+  title = {Universal source coding with codebook transmission},
+  journal = {IEEE Transactions on Communications},
+  volume = {42}, number = {2/3/4}, pages = {336--346}, year = {1994},
+  doi = {10.1109/TCOMM.1994.577050}
+}
+
+@article{barnes1996,
+  author = {Barnes, Christopher F. and Rizvi, Syed A. and Nasrabadi, Nasser M.},
+  title = {Advances in residual vector quantization: a review},
+  journal = {IEEE Transactions on Image Processing},
+  volume = {5}, number = {2}, pages = {226--262}, year = {1996},
+  doi = {10.1109/83.480761}
+}
+
+@inproceedings{lin1999,
+  author = {Lin, K. K. and Gray, Robert M.},
+  title = {Vector quantization of video with two codebooks},
+  booktitle = {Proc. Data Compression Conference (DCC)},
+  pages = {537}, year = {1999},
+  doi = {10.1109/DCC.1999.785694}
+}
+
+@misc{israelsen1998,
+  author = {Israelsen, Paul D.},
+  title = {Motion vector quantizing selection system},
+  howpublished = {US Patent 5,844,612},
+  year = {1998}
+}
+
+@misc{svq1format,
+  author = {Melanson, Mike and Snel, Ewald},
+  title = {Description of the {S}orenson {V}ector {Q}uantizer \#1 ({SVQ1}) video codec},
+  howpublished = {\url{https://multimedia.cx/svq1-format.txt}}
+}
+
+@misc{cinepakformat,
+  author = {Ferguson, Tim},
+  title = {Cinepak ({CVID}) stream format for {AVI} and {QT}},
+  year = {2001},
+  howpublished = {\url{https://multimedia.cx/mirror/cinepak.txt}}
+}
+
+@book{wiegand2001,
+  author = {Wiegand, Thomas and Girod, Bernd},
+  title = {Multi-Frame Motion-Compensated Prediction for Video Transmission},
+  publisher = {Kluwer Academic Publishers},
+  year = {2001},
+  doi = {10.1007/978-1-4615-1487-9}
+}
+
+@inproceedings{gao2019,
+  author = {Gao, X. and Yu, H. and Yuan, Q. and Lin, X. and Yu, L.},
+  title = {Standard designs for cross random access point reference in video coding},
+  booktitle = {Picture Coding Symposium (PCS)},
+  pages = {1--5}, year = {2019},
+  doi = {10.1109/PCS48520.2019.8954520}
+}
+
+@article{zuo2017,
+  author = {Zuo, X. and Yu, L. and Yu, H. and Mao, J. and Zhao, Y.},
+  title = {Scene-library-based video coding scheme exploiting long-term temporal correlation},
+  journal = {Journal of Electronic Imaging},
+  volume = {26}, number = {4}, pages = {043026}, year = {2017},
+  doi = {10.1117/1.JEI.26.4.043026}
+}
+
+@article{yue2013,
+  author = {Yue, Huanjing and Sun, Xiaoyan and Yang, Jingyu and Wu, Feng},
+  title = {Cloud-based image coding for mobile devices---toward thousands to one compression},
+  journal = {IEEE Transactions on Multimedia},
+  volume = {15}, number = {4}, pages = {845--857}, year = {2013},
+  doi = {10.1109/TMM.2013.2239629}
+}
+
+@article{wang2017,
+  author = {Wang, Hanli and Tian, Tao and Ma, Ming and Wu, Jun},
+  title = {Joint compression of near-duplicate videos},
+  journal = {IEEE Transactions on Multimedia},
+  volume = {19}, number = {5}, pages = {908--920}, year = {2017},
+  doi = {10.1109/TMM.2016.2645398}
+}
+
+@inproceedings{dewakar2015,
+  author = {Dewakar, Suganthi and Subbiah, Sethuraman and Soundararajan, Gokul and Wilson, Mike and Storer, Mark W. and Udayashankar, Kishore and Voruganti, Kaladhar and Shao, Minglong},
+  title = {Storage efficiency opportunities and analysis for video repositories},
+  booktitle = {7th USENIX Workshop on Hot Topics in Storage and File Systems (HotStorage)},
+  year = {2015}
+}
+
+@article{bryt2008,
+  author = {Bryt, Ori and Elad, Michael},
+  title = {Compression of facial images using the {K-SVD} algorithm},
+  journal = {Journal of Visual Communication and Image Representation},
+  volume = {19}, number = {4}, pages = {270--282}, year = {2008},
+  doi = {10.1016/j.jvcir.2008.03.001}
+}
+
+@article{wynerziv1976,
+  author = {Wyner, Aaron D. and Ziv, Jacob},
+  title = {The rate-distortion function for source coding with side information at the decoder},
+  journal = {IEEE Transactions on Information Theory},
+  volume = {22}, number = {1}, pages = {1--10}, year = {1976},
+  doi = {10.1109/TIT.1976.1055508}
+}
+
+@article{rissanen1978,
+  author = {Rissanen, Jorma},
+  title = {Modeling by shortest data description},
+  journal = {Automatica},
+  volume = {14}, number = {5}, pages = {465--471}, year = {1978},
+  doi = {10.1016/0005-1098(78)90005-5}
+}
+
+@book{grunwald2007,
+  author = {Gr{\"u}nwald, Peter D.},
+  title = {The Minimum Description Length Principle},
+  publisher = {MIT Press},
+  year = {2007}
+}
+
+@misc{mahoney,
+  author = {Mahoney, Matt},
+  title = {Large text compression benchmark},
+  howpublished = {\url{https://mattmahoney.net/dc/text.html}}
+}
+
+@misc{rfc1950,
+  author = {Deutsch, P. and Gailly, J-L.},
+  title = {{ZLIB} Compressed Data Format Specification version 3.3},
+  howpublished = {RFC 1950},
+  year = {1996}
+}
+
+@misc{rfc3284,
+  author = {Korn, D. and MacDonald, J. and Mogul, J. and Vo, K.},
+  title = {The {VCDIFF} Generic Differencing and Compression Data Format},
+  howpublished = {RFC 3284},
+  year = {2002}
+}
+
+@misc{spronck2004,
+  author = {Spronck, Pieter},
+  title = {The stick of {J}an {S}loot},
+  year = {2004},
+  howpublished = {\url{https://www.spronck.net/sloot.html}}
+}
+
+@misc{bell2023,
+  author = {Bell, Adam Gordon},
+  title = {Sloot {D}igital {C}oding {S}ystem: Lost compression system or cautionary tale?},
+  year = {2023},
+  howpublished = {CoRecursive podcast, episode 93, \url{https://corecursive.com/sloot-digital-coding-system/}}
+}
+
+@misc{sloot1998,
+  author = {Sloot, R. J. B.},
+  title = {Werkwijze en inrichting voor het opslaan van gegevens},
+  howpublished = {Dutch patent NL1009908C2},
+  year = {2000},
+  note = {Filed 20 August 1998}
+}
+
+@misc{seinen,
+  author = {Seinen, Erik},
+  title = {sdcs-reconstructie: an implementation of the 1998 {S}loot patent},
+  howpublished = {\url{https://github.com/ErikSeinen/sdcs-reconstructie}},
+  note = {Software; author name taken from the account name, to be confirmed}
+}
+
+% ---- Neural counterparts (third search, 6 December 2026)
+
+@inproceedings{esser2021,
+  author = {Esser, Patrick and Rombach, Robin and Ommer, Bj{\"o}rn},
+  title = {Taming transformers for high-resolution image synthesis},
+  booktitle = {Proc. IEEE/CVF CVPR},
+  pages = {12868--12878}, year = {2021},
+  doi = {10.1109/CVPR46437.2021.01268}
+}
+
+@inproceedings{yu2023,
+  author = {Yu, Lijun and Cheng, Yong and Sohn, Kihyuk and Lezama, Jos{\'e} and Zhang, Han and Chang, Huiwen and Hauptmann, Alexander G. and Yang, Ming-Hsuan and Hao, Yuan and Essa, Irfan and Jiang, Lu},
+  title = {{MAGVIT}: Masked generative video transformer},
+  booktitle = {Proc. IEEE/CVF CVPR},
+  pages = {10459--10469}, year = {2023},
+  doi = {10.1109/CVPR52729.2023.01008}
+}
+
+@misc{cosmos2025,
+  author = {{NVIDIA}},
+  title = {Cosmos world foundation model platform for physical {AI}},
+  howpublished = {arXiv:2501.03575},
+  year = {2025},
+  note = {Individual author list to be added}
+}
+
+@misc{zhao2024,
+  author = {Zhao, Y. and Xiong, Y. and Kr{\"a}henb{\"u}hl, P.},
+  title = {Image and video tokenization with binary spherical quantization},
+  howpublished = {arXiv:2406.07548},
+  year = {2024},
+  note = {First names and final venue (ICLR 2025) to be confirmed}
+}
+
+@inproceedings{deletang2024,
+  author = {Del{\'e}tang, Gr{\'e}goire and Ruoss, Anian and Duquenne, Paul-Ambroise and Catt, Elliot and Genewein, Tim and Mattern, Christopher and Grau-Moya, Jordi and Wenliang, Li Kevin and Aitchison, Matthew and Orseau, Laurent and Hutter, Marcus and Veness, Joel},
+  title = {Language modeling is compression},
+  booktitle = {International Conference on Learning Representations},
+  year = {2024}
+}
+
+@inproceedings{jia2025,
+  author = {Jia, Zhaoyang and Li, Bin and Li, Jiahao and Xie, Wenxuan and Qi, Linfeng and Li, Houqiang and Lu, Yan},
+  title = {Towards practical real-time neural video compression},
+  booktitle = {Proc. IEEE/CVF CVPR},
+  pages = {12543--12552}, year = {2025},
+  doi = {10.1109/CVPR52734.2025.01170}
 }

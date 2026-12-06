@@ -1,0 +1,60 @@
+"""H.264 reference points: x264 (medium preset) on the same RGB frames the
+coders see, measured the same way.
+
+    python experiments/reference_x264.py FILM OUT.jsonl [--frames N]
+        [--crf 18 23 28 33 38]
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import tempfile
+from types import SimpleNamespace
+
+import numpy as np
+
+from resdcs import codec
+
+G = SimpleNamespace(width=680, height=550, fps=24)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("film")
+    ap.add_argument("out")
+    ap.add_argument("--frames", type=int)
+    ap.add_argument("--crf", type=int, nargs="+", default=[18, 23, 28, 33, 38])
+    args = ap.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        for crf in args.crf:
+            out = os.path.join(tmp, "x264.mp4")
+            # colour conversion is spelled out so that decoding inverts it
+            enc = subprocess.Popen(
+                ["ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "rawvideo",
+                 "-pix_fmt", "rgb24", "-s", "%dx%d" % (G.width, G.height),
+                 "-r", str(G.fps), "-i", "-",
+                 "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
+                 "-c:v", "libx264", "-preset", "medium", "-crf", str(crf),
+                 "-colorspace", "bt709", "-color_primaries", "bt709",
+                 "-color_trc", "bt709", "-color_range", "tv", out],
+                stdin=subprocess.PIPE)
+            for rgb in codec.read_frames(args.film, G, args.frames):
+                enc.stdin.write(rgb.tobytes())
+            enc.stdin.close()
+            if enc.wait() != 0:
+                raise RuntimeError("x264 failed")
+            scores = [min(codec.psnr(a, b), 99.0) for a, b in zip(
+                codec.read_frames(out, G),
+                codec.read_frames(args.film, G, args.frames))]
+            row = dict(film=os.path.basename(args.film), crf=crf,
+                       frames=len(scores), bytes=os.path.getsize(out),
+                       psnr=float(np.mean(scores)), worst=float(min(scores)))
+            with open(args.out, "a") as f:
+                f.write(json.dumps(row) + "\n")
+            print("crf %d: %.2f dB, %.2f MB" % (crf, row["psnr"], row["bytes"] / 1e6),
+                  flush=True)
+
+
+if __name__ == "__main__":
+    main()
