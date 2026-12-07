@@ -6,3 +6,7 @@
 *.fls
 *.fdb_latexmk
 *.synctex.gz
+arxiv/
+resdcs-arxiv.tar.gz
+overleaf/
+resdcs-overleaf.zip

@@ -1,0 +1,464 @@
+% Ten-page version in the layout of the Data Compression Conference:
+% single column, 12 point, text area 6 x 9 inches, top margin 1 inch, left
+% margin 1.25 inches, at most 10 pages including references.
+% Build with:  latexmk -pdf resdcs_dcc.tex
+% The long version is resdcs.tex; numbers must be kept the same in both.
+
+\documentclass[12pt,letterpaper]{article}
+\usepackage[top=1in,left=1.25in,textwidth=6in,textheight=9in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}{../docs/}}
+\pagestyle{empty}
+
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\dB}{\,dB}
+\input{figures/rd_libraries}
+\input{figures/description_length}
+\newcommand{\curve}[2]{\edef\next{\noexpand\addplot[#1] coordinates {#2};}\next}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{4pt}
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{0pt}{8pt plus 2pt}{4pt}{\normalfont\large\bfseries}}
+\renewcommand{\paragraph}{\@startsection{paragraph}{4}{0pt}{5pt plus 1pt}{-0.6em}{\normalfont\normalsize\bfseries}}
+\makeatother
+
+\begin{document}
+\thispagestyle{empty}
+\begin{center}
+{\Large\bfseries Non-neural memory-based video encoding and decoding:\\[2pt]
+where a shared store puts the film}\\[10pt]
+Antal van den Bosch\\[2pt]
+Utrecht University, The Netherlands\\[2pt] \texttt{a.p.j.vandenbosch@uu.nl}
+\end{center}
+
+\begin{center}\textbf{Abstract}\end{center}
+\vspace{-4pt}
+{\noindent
+A video can be sent as a key, a list of pointers into a store that sender
+and receiver already share. We implement three coders of this kind without
+neural networks and measure, on four openly licensed films, how store and
+key divide the information of a film. At equal quality the two trade
+against each other with a loss: for three minutes of film at 36\dB, giving up a 155\,MB store of whole frame
+components costs a key of 49 to 69\,MB with $8\times 8$ blocks from a
+library, where H.264 needs 7\,MB. Read as a two-part code, the shortest
+message uses a library learned from the film itself and sent with it, of a
+size that grows with the quality asked for, and this message is shorter
+than the key alone under a library shared in advance, by 11 to 26\% on
+whole films. Sharing is absent
+where it would pay: a store of whole components holds each film separately,
+and a film rebuilt from a frozen memory of another film loses quality
+steadily from block to frame, so that fragments large enough to show
+something do not recur across films. With prediction between frames the
+block coder comes within a factor 3 to 6 of H.264. What a store offers in
+return is memorisation by insertion, without training or interference
+between films, exact if the snippets are kept exactly.\par}
+
+\section{Introduction}
+
+Around 2000 the Dutch inventor Jan Sloot claimed to store a feature film in
+a few kilobytes \cite{smit2004}. As compression this is impossible, since a
+key of $k$ bits distinguishes at most $2^k$ films \cite{spronck2004}. As a
+division of labour it is not: the player holds a large memory of picture and
+sound fragments, and the key says which to show in which order. A design of
+this kind was sketched in 2006 \cite{vandenbosch2006}: a shared store of at
+most $2^{24}$ snippets, each one colour component of a frame or 1/24\,s of
+sound, and a key of four 24-bit numbers per frame.
+
+The sketch is memory-based in the sense of \cite{daelemans2005}: nothing is
+abstracted, examples are kept as they came, and new input is handled by
+retrieving the stored examples most like it. In signal coding this is vector
+quantisation with a fixed codebook \cite{gersho1992}, and in neural form it
+has returned as learned video tokenisers \cite{oord2017,yu2024}. We ask what a shared store is worth to a coder.
+In the terms of a
+two-part code \cite{rissanen1978,grunwald2007} the store is the model and
+the key the data given the model, and sharing the store spreads its cost
+over many films without removing it. Our contributions are (i) an open
+implementation of the sketch and two variants with smaller units, playing
+sixteen films at once in real time; (ii) measurements of how much unrelated
+films share, at seven scales from frame to block; and (iii) an empirical
+store-against-key trade-off at equal quality, read as description length.
+
+The reason to want such a store is not its rate. A store of examples
+memorises by insertion, with no training; adding a film changes no other,
+where new material can degrade a fitted model \cite{mccloskey1989}; every
+output is traceable to stored examples, which can be removed; and
+reproduction is exact if the examples are kept exactly. We verify these
+properties briefly and spend the paper on their price.
+
+\section{Related work}
+
+Coding blocks as indices into a codebook designed by clustering
+\cite{lbg1980,gersho1982,gray1984} was applied to video at once
+\cite{murakami1982}; our block coder is the mean-removed quantiser of
+\cite{baker1982} with a tree-searched codebook \cite{buzo1980} of $2^{16}$
+shapes, and the gain-shape form \cite{sabin1984} for sound. Coders of that
+period usually adapted the codebook to the material and sent it or its
+updates \cite{goldberg1986adaptive}, and \cite{zeger1994} analyse the
+resulting trade between codebook bits and index bits, which we measure at
+the scale of films. Quantising motion-compensated differences dates from
+1989 \cite{akansu1989,watanabe1989}. Closest to our predicted coder are
+Sorenson Video~1, which per block keeps, corrects or replaces with
+codebooks fixed in the decoder \cite{israelsen1998,svq1format}, and
+\cite{lin1999}; ours uses one library for both purposes. Standard coders
+keep memories made from the video being coded: recent frames
+\cite{wiegand2003}, long-term frames \cite{wiegand1999} and library pictures
+\cite{gao2019}. Coding against other content succeeds for much-photographed
+scenes \cite{yue2013} and narrow classes \cite{bryt2008}; deduplication of
+video repositories finds savings only between versions of one encoding
+\cite{dewakar2015}. Preset dictionaries \cite{rfc1950,rfc9842} are the
+lossless counterpart, and compression benchmarks count the decompressor and
+its dictionaries with the output \cite{mahoney}, as \cite{deletang2024} do
+for neural models. We know of no published measurement of how much unrelated
+films share at the level of frames or large fragments.
+
+\section{Three coders}
+
+All coders work at $680\times 550$ pixels and 24 frames per second. A
+\emph{store} is shared by encoder and decoder; a \emph{key} is sent per
+film; every reference is a 24-bit number.
+
+\paragraph{Whole components.} A snippet is the greyscale JPEG of one colour
+component of one frame, at a target size. The store grows: the encoder adds
+a snippet unless an exact or near duplicate (within 1.5\dB\ of a fresh
+snippet) is already stored. The key is delta-coded and compressed with LZMA.
+
+\paragraph{Blocks.} A snippet is an $8\times 8$ block of one component. The
+store is a library that is learned once by two-level $k$-means and never
+grows. A number is 8 bits of mean brightness and 16 bits for one of up to
+65{,}536 mean-removed \emph{shapes} (8.4\,MB), so $2^{24}$ blocks are
+addressed.
+
+\paragraph{Blocks with prediction.} Each frame starts as a copy of the
+previous decoded frame, displaced per $16\times 16$ square by a full-pixel
+motion vector ($\pm 8$). Each $8\times 8$ block is then copied (nothing
+sent), corrected (a library block is added to it) or replaced (a library
+block, as above). A number is sent only if it removes more squared error
+per pixel than a threshold $\tau$. Every 48th frame is sent with all blocks
+replaced. Vectors, modes and numbers are compressed with LZMA.
+
+\section{Experiments}
+
+We use Tears of Steel (17{,}620 frames), Sintel (21{,}312), Payload
+(25{,}823) and Cosmos Laundromat (17{,}532). Quality is the mean PSNR of
+rebuilt RGB frames; the reference is x264 at the medium preset on the same
+frames.
+
+\paragraph{Whole components.} Tears of Steel at 10\,KB per snippet needs a
+4.6\,KB key and a 492\,MB store, at 35.1\dB; 7\% of references reuse a
+snippet, nearly all within static shots. Encoding the four films into one
+store at 5\,KB adds 44{,}093, 51{,}827, 53{,}152 and 42{,}532 snippets:
+each film adds as many as when encoded alone. The shared material is one
+all-black component. Loosening the criterion does not help: the best
+Tears of Steel snippet for a Sintel component reaches a median of 17\dB,
+and for Payload a store four times larger gives the same median (20.1,
+20.1, 20.0\dB\ for 6, 12 and 24 thousand snippets).
+
+\paragraph{Exact snippets.} With PNG in place of JPEG snippets, three
+minutes of Tears of Steel (4{,}847\,MB raw) need a 1{,}345\,MB store and a
+144-byte key, and return bit for bit. Adding three minutes of Sintel
+leaves those frames exact, and removing it restores the store byte for
+byte. Lossless coders with prediction need 775\,MB (FFV1 \cite{rfc9043})
+and 883\,MB (x264) and no store.
+
+\paragraph{Blocks.} One library serves all four films, including one it was
+not learned from (Table~\ref{tab:films}). A library learned from one film
+is within 0.1\dB\ of one learned from three on an unseen film; reducing it
+from 65 thousand shapes to 264 costs 2.4\dB. Prediction makes keys 2.1 to
+3.7 times smaller; 86--95\% of blocks are copies.
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lrrr}
+\toprule
+& Blocks & Blocks with prediction & x264, same PSNR \\
+\midrule
+Tears of Steel & 275\,MB, 34.2\dB & 131\,MB, 35.6\dB & $\approx$27\,MB \\
+Sintel & 317\,MB, 37.5\dB & 128\,MB, 37.4\dB & $\approx$20\,MB \\
+Payload & 237\,MB, 41.7\dB & 64\,MB, 40.9\dB & $\approx$21\,MB \\
+Cosmos Laundromat (unseen) & 219\,MB, 38.1\dB & 87\,MB, 39.1\dB & $\approx$16\,MB \\
+\bottomrule
+\end{tabular}
+\caption{Picture keys of whole films with one fixed 9\,MB library
+($\tau=32$).}
+\label{tab:films}
+\end{table}
+
+\paragraph{Store against key at equal quality.} We fix the quality and ask
+what each coder needs, on the first three minutes of Tears of Steel
+(4{,}321 frames). Shared libraries are learned from the other three films;
+an ``own'' library is learned from the film and its LZMA-compressed size is
+counted in the key. Figure~\ref{fig:libraries} and Table~\ref{tab:tug} show
+three things. Every library has a ceiling, where repeated correction of
+still regions stops helping: 28.1\dB\ with no shapes, 30.7 with 16, 33.1
+with 256, 34.9 with 4{,}096. Between the extremes the trade is steep and
+lossy: giving up a 155\,MB store costs a key of 49 to 69\,MB. And cutting
+components into tiles raises reuse within the film from 7\% to 47\% of
+references without shrinking the store, since every JPEG snippet carries
+its own tables; when Sintel is added to the same store, 17 of 829{,}440
+tiles that are not black come from Tears of Steel at the finest grid and
+none at the others.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.68\textwidth, height=5.6cm, xmode=log,
+  xlabel={picture key for three minutes (MB)}, ylabel={mean PSNR (dB)},
+  label style={font=\footnotesize}, tick label style={font=\footnotesize},
+  log ticks with fixed point, xtick={2.5,5,10,20,40,80,160},
+  xmin=2.5, xmax=230, ymin=27.5, ymax=42.5,
+  legend style={font=\scriptsize}, legend pos=outer north east,
+  legend cell align=left, grid=major, grid style={gray!20}]
+\curve{mark=*, mark size=1.2pt, thick, black}{\rdXtwosixfour}
+\addlegendentry{x264}
+\curve{mark=square*, mark size=1.2pt, thick, blue}{\rdSharedL}
+\addlegendentry{shared, 65{,}536}
+\curve{mark=square*, mark size=1.2pt, thick, blue!60}{\rdSharedM}
+\addlegendentry{shared, 4{,}096}
+\curve{mark=square*, mark size=1.2pt, thick, blue!35}{\rdSharedS}
+\addlegendentry{shared, 256}
+\curve{mark=square*, mark size=1.2pt, thick, blue!20}{\rdSharedT}
+\addlegendentry{shared, 16}
+\curve{mark=o, mark size=1.2pt, thick, gray}{\rdNone}
+\addlegendentry{no library}
+\curve{mark=triangle*, mark size=1.6pt, thick, red, dashed}{\rdOwnL}
+\addlegendentry{own, 65{,}536}
+\curve{mark=triangle*, mark size=1.6pt, thick, red!50, dashed}{\rdOwnM}
+\addlegendentry{own, 4{,}096}
+\curve{mark=diamond*, mark size=1.6pt, thick, green!50!black}{\rdFour}
+\addlegendentry{shared, $4\times 4$}
+\end{axis}
+\end{tikzpicture}
+\caption{Key size against quality with prediction, by number of shapes in
+the library ($8\times 8$ blocks unless stated).}
+\label{fig:libraries}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lrrr}
+\toprule
+Coder, at 36\dB & Shared store & Key & Total \\
+\midrule
+Whole components & 155.5\,MB & 0.0007\,MB & 155.5\,MB \\
+Tiles, $8\times 8$ per component & 201.3\,MB & 0.208\,MB & 201.5\,MB \\
+Blocks $8\times 8$, shared library & 8.4\,MB & 59.9\,MB & 68.4\,MB \\
+Blocks $4\times 4$, shared library & 2.1\,MB & 69.0\,MB & 71.1\,MB \\
+Blocks $8\times 8$, own library & none & 48.8\,MB & 48.8\,MB \\
+x264 & none & 7.3\,MB & 7.3\,MB \\
+\bottomrule
+\end{tabular}
+\caption{Store and key for three minutes of Tears of Steel at equal
+quality. Block coders use prediction.}
+\label{tab:tug}
+\end{table}
+
+\paragraph{Description length.} A library learned from the film and sent
+with it makes the message a two-part code, and the minimum description
+length principle picks the library for which library and key together are
+shortest \cite{rissanen1978}, here at fixed quality \cite{madiman2005}.
+Table~\ref{tab:mdl} and Figure~\ref{fig:mdl} give both parts for five
+library sizes. The key shortens with every enlargement and by less each
+time, while the library grows with its number of shapes. At 32 and 33\dB\
+the shortest message uses 16{,}384 shapes; four times more cost 2.2\,MB
+more than they save. The best size rises with quality: at 35\dB\ the
+largest library wins and at 36\dB\ only it qualifies. The shared library
+does not enter this optimum. At 36\dB\ its key alone (59.9\,MB) is longer
+than the whole message with the film's own library (48.8\,MB), and at
+33\dB\ likewise (21.5 against 19.5\,MB): even counted as free, a library
+held in common loses to one fitted to the film.
+Whole films confirm this (Table~\ref{tab:fullfilms}). With libraries of
+65{,}536 shapes, the film's own library gives the shortest message for
+every film, by 11 to 26\%. A joint library, learned from all four films
+and sent once, falls between the two: the more of the training material
+is the film itself, the shorter the key. For the collection, four libraries
+of 3\,MB (372\,MB in all) beat one (396\,MB), and both beat a library held
+in advance (457\,MB of keys).
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{llrrrr}
+\toprule
+& Quality & Shared & Joint & Own & Own against shared \\
+\midrule
+Tears of Steel & 35.4\dB & 152.0 & 117.1 & 108.6 + 3.1 & 26\% \\
+Sintel & 37.3\dB & 140.0 & 125.4 & 114.4 + 3.3 & 16\% \\
+Payload & 40.9\dB & 69.0 & 64.4 & 59.0 + 2.7 & 11\% \\
+Cosmos Laundromat & 39.4\dB & 96.0 & 85.7 & 77.3 + 3.0 & 16\% \\
+\midrule
+All four & & 457.0 & 392.6 + 3.1 & 359.3 + 12.2 & 19\% \\
+\bottomrule
+\end{tabular}
+\caption{Picture keys (MB) of whole films at equal quality per film
+(interpolated between $\tau=16$ and 64). Shared: learned from the other
+three films, held in advance, not counted. A number after the plus sign is
+a library sent along.}
+\label{tab:fullfilms}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{rrrrrrrrr}
+\toprule
+ & & \multicolumn{2}{c}{32\dB} & \multicolumn{2}{c}{33\dB} &
+ \multicolumn{2}{c}{35\dB} & 36\dB \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-9}
+Shapes & Library & Key & Total & Key & Total & Key & Total & Total \\
+\midrule
+256 & 0.07 & 16.2 & 16.2 & 25.7 & 25.8 & -- & -- & -- \\
+1{,}024 & 0.09 & 15.5 & 15.6 & 22.5 & 22.6 & -- & -- & -- \\
+4{,}096 & 0.22 & 14.4 & 14.7 & 20.0 & 20.2 & 47.3 & 47.5 & -- \\
+16{,}384 & 0.74 & 13.9 & \textbf{14.6} & 18.7 & \textbf{19.5} & 36.3 & 37.1 & -- \\
+65{,}536 & 2.92 & 13.5 & 16.4 & 18.0 & 20.9 & 32.7 & \textbf{35.6} & \textbf{48.8} \\
+\bottomrule
+\end{tabular}
+\caption{Library and key (MB) for a library learned from the film; a dash
+marks a quality the library does not reach.}
+\label{tab:mdl}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.38\textwidth, height=5.8cm, xmode=log, ymode=log,
+  log ticks with fixed point,
+  xlabel={shapes in the library}, ylabel={library $+$ key (MB)},
+  xtick={256,1024,4096,16384,65536},
+  xticklabels={256,1{,}024,4{,}096,16{,}384,65{,}536},
+  x tick label style={rotate=45, anchor=north east, font=\scriptsize},
+  ytick={15,20,30,40,50}, ymin=13, ymax=56, xmin=180, xmax=95000,
+  label style={font=\footnotesize}, y tick label style={font=\footnotesize},
+  grid=major, grid style={gray!25}]
+\addplot[thick, mark=*, mark size=1.4pt, black!40] coordinates
+  {(256,16.24) (1024,15.57) (4096,14.66) (16384,14.62) (65536,16.44)}
+  node[pos=0, above right, font=\scriptsize, black] {32\dB};
+\addplot[thick, mark=*, mark size=1.4pt, black!65] coordinates
+  {(256,25.77) (1024,22.62) (4096,20.17) (16384,19.45) (65536,20.87)}
+  node[pos=0, above right, font=\scriptsize, black] {33\dB};
+\addplot[thick, mark=*, mark size=1.4pt, black] coordinates
+  {(4096,47.48) (16384,37.05) (65536,35.58)}
+  node[pos=0, left, font=\scriptsize] {35\dB};
+\addplot[only marks, mark=*, mark size=1.4pt, black] coordinates
+  {(65536,48.81)} node[left, font=\scriptsize] {36\dB};
+\addplot[only marks, mark=o, mark size=3.2pt, thick, red] coordinates
+  {(16384,14.62) (16384,19.45) (65536,35.58) (65536,48.81)};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[width=0.62\textwidth, height=5.8cm, view={38}{28},
+  xmode=log, ymode=log, log ticks with fixed point,
+  xlabel={library (MB)}, ylabel={key (MB)}, zlabel={PSNR (dB)},
+  xtick={0.01,0.1,1,8}, ytick={10,20,40},
+  xmin=0.005, xmax=10, ymin=8, ymax=64, zmin=29.5, zmax=37,
+  clip=false, ztick={30,32,34,36},
+  label style={font=\footnotesize}, tick label style={font=\footnotesize},
+  grid=major, grid style={gray!25}]
+\foreach \m in {\dlOwnA,\dlOwnB,\dlOwnC,\dlOwnD,\dlOwnE,\dlSharedT,\dlSharedS,\dlSharedM,\dlSharedL}{
+  \edef\next{\noexpand\addplot3[gray!60, thin,
+    z filter/.code={\noexpand\def\noexpand\pgfmathresult{29.5}}]
+    coordinates {\m};}\next}
+\foreach \m in {\dlOwnA,\dlOwnB,\dlOwnC,\dlOwnD,\dlOwnE}{
+  \edef\next{\noexpand\addplot3[red, thick, mark=triangle*, mark size=1.4pt]
+    coordinates {\m};}\next}
+\foreach \m in {\dlSharedT,\dlSharedS,\dlSharedM,\dlSharedL}{
+  \edef\next{\noexpand\addplot3[blue, thick, mark=square*, mark size=1.1pt]
+    coordinates {\m};}\next}
+\end{axis}
+\end{tikzpicture}
+\caption{Left: length of the whole message against the size of the film's
+own library; the shortest at each quality is circled. Right: quality over
+the two lengths, for own libraries (red triangles) and shared libraries
+(blue squares); each line is one library at falling $\tau$.}
+\label{fig:mdl}
+\end{figure}
+
+\paragraph{Generalisation from a frozen memory.} Last we ask what a store
+can do for a film it has never seen. A memory is filled with fragments of
+three minutes of Tears of Steel and frozen; three minutes of Sintel are
+rebuilt by replacing every tile of every component with the most similar
+stored tile, for seven tile sizes (Table~\ref{tab:frozen}, Figure~\ref{fig:frozen}). Quality falls
+steadily as tiles grow, with no step: at no size is a fragment both large
+enough to show something and common enough to be found in another film.
+More memory helps only at small scale: 400 times more tiles gain 4.8\dB\
+for $8\times 8$ blocks and 1.8\dB\ at $42\times 34$.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+Tile (pixels) & $672{\times}544$ & $336{\times}272$ & $168{\times}136$ &
+$84{\times}68$ & $42{\times}34$ & $21{\times}17$ & $8{\times}8$ \\
+\midrule
+Median PSNR (dB) & 14.8 & 16.6 & 16.5 & 18.9 & 22.2 & 26.7 & 34.4 \\
+Brightness shifted & 14.9 & 16.8 & 17.0 & 19.5 & 23.5 & 28.2 & 36.6 \\
+At least 30\dB & 0\% & 0\% & 1\% & 6\% & 19\% & 37\% & 66\% \\
+\bottomrule
+\end{tabular}
+\caption{Sintel rebuilt from a frozen memory of Tears of Steel tiles (up to
+400{,}000 per size).}
+\label{tab:frozen}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{frozen_memory.png}
+\caption{A frame of Sintel rebuilt from Tears of Steel tiles. Rows 1--2:
+the original, then the seven tile sizes of Table~\ref{tab:frozen}, largest
+first; rows 3--4: with brightness shifted. Components are matched
+separately, hence the false colours. Frames: Blender Foundation, CC BY 3.0.}
+\label{fig:frozen}
+\end{figure}
+
+\paragraph{Speed.} Encoding runs at 88 frames per second without and 53
+with prediction on a 10-core laptop. Playback in Python with NumPy shows
+sixteen films at once at 63 and 47 frames per second.
+
+\section{Discussion and conclusion}
+
+Store and key pull on one rope: what one gives up the other takes, with a
+loss in the exchange, and the sum is what counts. A store earns its place
+in that sum by being shared among many films, and neither store that
+reaches good quality is: the store of components holds each film
+separately, and the shared library of blocks is beaten by a library made
+for the one film. Sharing follows the scale of the unit. Frame components
+recur within a film and not between films; small blocks recur everywhere,
+which is why one film is as good a source of them as three, and why they
+are worth little as prior knowledge. The memory that pays is the
+short-lived one: the previous frame is worth a factor two to four in key
+size, where a library 250 times larger is worth 2.4\dB. What still
+separates the predicted coder from H.264 is whole-pixel motion, no
+prediction within a frame, no deblocking, and a fixed 24 bits for every
+block that needs anything; adding these would move it towards a standard
+coder in which the library takes the place of the transform.
+
+The store of components memorises by insertion, without interference
+and, if wanted, exactly, because nothing is abstracted; for the same
+reason it does not compress across films. For memory-based modelling the
+result is that, in pixel space, the
+fragments that carry meaning do not generalise across films and the
+fragments that generalise carry none. Neural tokenisers can be read as a
+way of finding units that are both, by learning a space in which they
+exist; whether such units can be had without a learned representation is
+the question this study leaves open. Limitations: four short films, one
+resolution, PSNR only, and H.264 as the only reference.
+
+\paragraph{Acknowledgements and availability.} Tears of Steel, Sintel and
+Cosmos Laundromat: Blender Foundation, CC BY 3.0. Payload: Stu Willis, CC
+BY-SA 3.0. Code and measurements: \cite{resdcs}.
+
+{\raggedbottom
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+}
+
+\end{document}

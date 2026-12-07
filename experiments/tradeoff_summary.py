@@ -104,7 +104,9 @@ def main():
     with open(os.path.join(args.figures, "rd_libraries.tex"), "w") as f:
         f.write("% written by experiments/tradeoff_summary.py\n")
         for label, (store, pts, _) in curves.items():
-            name = MACROS[label]
+            name = MACROS.get(label)
+            if name is None:
+                continue
             f.write("\\newcommand{\\%s}{%s}\n" % (
                 name, " ".join("(%.3f,%.2f)" % (s, p) for p, s in pts)))
         f.write("\\newcommand{\\rdXtwosixfour}{%s}\n" % " ".join(
@@ -116,6 +118,80 @@ def main():
             f.write("%% %-28s %10.3f %12.5f\n" % (label, store, key))
     print("\nwrote", os.path.join(args.figures, "rd_libraries.tex"), "and",
           os.path.join(args.figures, "tug_of_war.tex"))
+    description_length(blocks, args)
+    full_films(load(os.path.join(args.results, "full_films.jsonl")))
+
+
+def description_length(blocks, args):
+    """Two-part code for libraries learned from the film itself: the
+    library (model) and the key given the library (data), by library size."""
+    own = sorted((rows[0]["shapes"], rows) for label, rows in blocks.items()
+                 if label.startswith("own 8x8"))
+    lines = ["% written by experiments/tradeoff_summary.py: shapes, "
+             "library MB, key MB, total MB"]
+    for target in args.targets:
+        print("\nTwo-part code at %.1f dB (own libraries, 8x8):" % target)
+        print("    %8s %12s %10s %10s" % ("shapes", "library MB", "key MB",
+                                          "total MB"))
+        lines.append("%% target %.1f dB" % target)
+        for shapes, rows in own:
+            model = rows[0]["library_in_key"] / MB
+            key = at_quality(frontier([(r["psnr"], r["picture_key_bytes"] / MB)
+                                       for r in rows if r["predict"]]), target)
+            if key is None:
+                print("    %8d %12.3f %10s" % (shapes, model, "-"))
+                continue
+            print("    %8d %12.3f %10.2f %10.2f" % (shapes, model, key,
+                                                    model + key))
+            lines.append("%% %d %.4f %.3f %.3f" % (shapes, model, key, model + key))
+    # curves for a plot of quality over (library, key): one per library
+    names = {268: "A", 888: "B", 3968: "C", 16260: "D", 65406: "E",
+             20: "T", 264: "S", 3971: "M", 65412: "L"}
+    for kind in ("own", "shared"):
+        for label, rows in blocks.items():
+            if not label.startswith(kind + " 8x8"):
+                continue
+            size = (rows[0]["library_in_key"] or rows[0]["store_bytes"]) / MB
+            pts = frontier([(r["psnr"], r["picture_key_bytes"] / MB)
+                            for r in rows if r["predict"]])
+            name = names.get(rows[0]["shapes"], "X%d" % rows[0]["shapes"])
+            lines.append("\\newcommand{\\dl%s%s}{%s}" % (
+                kind.capitalize(), name,
+                " ".join("(%.4f,%.3f,%.2f)" % (size, k, p) for p, k in pts)))
+    with open(os.path.join(args.figures, "description_length.tex"), "w") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+def full_films(rows):
+    """Whole films: shared, own and joint library at the same quality (the
+    middle of the range all three reach)."""
+    if not rows:
+        return
+    films = defaultdict(lambda: defaultdict(list))
+    for r in rows:
+        film, kind = r["label"].split(" | ")
+        films[film][kind].append(r)
+    print("\nWhole films, key MB at equal quality (library MB apart):")
+    print("    %-22s %6s %8s %14s %14s %8s" % (
+        "film", "dB", "shared", "own (+lib)", "joint (+lib)", "frames"))
+    for film, kinds in films.items():
+        if len(kinds) < 2:
+            continue
+        lo = max(min(r["psnr"] for r in rs) for rs in kinds.values())
+        hi = min(max(r["psnr"] for r in rs) for rs in kinds.values())
+        target = (lo + hi) / 2
+        cell = {}
+        for kind, rs in kinds.items():
+            cell[kind] = (at_quality([(r["psnr"], r["picture_key_bytes"] / MB)
+                                      for r in rs], target),
+                          rs[0]["library_in_key"] / MB)
+        def show(kind, lib):
+            if kind not in cell or cell[kind][0] is None:
+                return "-"
+            return ("%.1f (+%.2f)" % cell[kind]) if lib else "%.1f" % cell[kind][0]
+        print("    %-22s %6.2f %8s %14s %14s %8d" % (
+            film, target, show("shared", False), show("own", True),
+            show("joint", True), next(iter(kinds.values()))[0]["frames"]))
 
 
 if __name__ == "__main__":

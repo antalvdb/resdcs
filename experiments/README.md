@@ -1,6 +1,6 @@
 # Experiments for the paper
 
-Scripts behind Sections 4.5 and 4.6 of `paper/resdcs.tex`. Run them from the
+Scripts behind the experiments of `paper/resdcs.tex`. Run them from the
 repository root with the package on the path, for example
 `PYTHONPATH=.:experiments python3 experiments/frozen_memory.py ...`.
 Results are appended to JSON-lines files in `results/`.
@@ -11,6 +11,8 @@ Results are appended to JSON-lines files in `results/`.
 | `tradeoff_tiles.py` | Store and key when frame components are cut into tiles that are stored and reused like whole components; then a second film into the same store |
 | `reference_x264.py` | H.264 (x264, medium) on the same frames, measured the same way |
 | `frozen_memory.py` | An unseen film rebuilt from a frozen memory of another film's fragments, at seven fragment sizes; also draws `paper/figures/frozen_memory.png` |
+| `lossless_store.py` | The component store with lossless (PNG) snippets: exact reproduction, a second film added and removed again, and two lossless coders for comparison |
+| `full_films.py` | Whole films coded with a library learned from other films, from the film itself, or from all films together |
 | `tradeoff_summary.py` | Interpolates the results at common qualities and writes the plot data in `paper/figures/` |
 
 The runs in `results/` used the first three minutes of Tears of Steel as the

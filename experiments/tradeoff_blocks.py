@@ -114,7 +114,8 @@ def main():
     ap.add_argument("--only", nargs="*", help="labels to run (default: all)")
     ap.add_argument("--thresholds", type=float, nargs="*",
                     help="run just these thresholds, with the libraries "
-                         "already in WORKDIR, instead of tuning to the target")
+                         "in WORKDIR (learned first if missing), instead of "
+                         "tuning to the target")
     args = ap.parse_args()
     os.makedirs(args.workdir, exist_ok=True)
 
@@ -126,7 +127,10 @@ def main():
         ("shared 8x8, 16", 8, 16, False),
         ("no library 8x8", 8, 1, False),
         ("own 8x8, 65536", 8, 65536, True),
+        ("own 8x8, 16384", 8, 16384, True),
         ("own 8x8, 4096", 8, 4096, True),
+        ("own 8x8, 1024", 8, 1024, True),
+        ("own 8x8, 256", 8, 256, True),
         ("shared 16x16, 65536", 16, 65536, False),
         ("shared 4x4, 65536", 4, 65536, False),
     ]
@@ -136,7 +140,12 @@ def main():
         path = os.path.join(args.workdir, label.replace(" ", "_").replace(",", ""))
         key = path + ".bkey"
         if args.thresholds:
-            store = blocks.BlockStore(path)
+            if os.path.isdir(path):
+                store = blocks.BlockStore(path)
+            else:
+                store = blocks.train([args.film] if own else args.learn, path,
+                                     block=block, shapes=shapes, audio_block=0,
+                                     samples=6_000_000)
             for t in args.thresholds:
                 run(args.film, store, key, args.out, label, own,
                     predict=True, threshold=t)
