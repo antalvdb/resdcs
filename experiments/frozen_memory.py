@@ -10,8 +10,15 @@ the 8 bits of mean brightness do in the block coder).
 
     python experiments/frozen_memory.py MEMORY_FILM NEW_FILM OUT.jsonl
         [--figure OUT.png] [--start 0] [--start2 120] [--seconds 180]
+        [--ssim OUT2.jsonl] [--ssim-frames 12] [--skip-tiles]
 
 Frames are cropped to 672x544 so that all tile sizes divide them.
+
+With --ssim, whole frames of the new film are rebuilt as well (all tiles,
+from the full memory) and their structural similarity to the source is
+measured, on the part of the frame that is not a black bar.  --skip-tiles
+leaves out the measurements per tile, which are then not appended to
+OUT.jsonl.
 """
 
 import argparse
@@ -20,6 +27,7 @@ import json
 import cv2
 import numpy as np
 
+from quality import ssim
 from tradeoff_tiles import read_frames
 
 W, H = 672, 544
@@ -104,6 +112,10 @@ def main():
                     help="most tiles of the new film rebuilt per setting")
     ap.add_argument("--show", type=int, default=75,
                     help="second of the new film shown in the figure")
+    ap.add_argument("--ssim", help="write whole-frame SSIM to this file")
+    ap.add_argument("--ssim-frames", type=int, default=12,
+                    help="frames of the new film rebuilt whole")
+    ap.add_argument("--skip-tiles", action="store_true")
     args = ap.parse_args()
     rng = np.random.RandomState(0)
 
@@ -114,6 +126,14 @@ def main():
     shown = new_frames[min(args.show, len(new_frames) - 1)]
     print("memory: %d frames; new film: %d frames"
           % (len(mem_frames), len(new_frames)), flush=True)
+
+    # whole frames for SSIM: evenly spread, dark frames left out
+    bright = [f for f in new_frames if f.mean() >= 16]
+    whole = [bright[i] for i in np.linspace(
+        0, len(bright) - 1, min(args.ssim_frames, len(bright))).astype(int)]
+    bars = np.flatnonzero(np.mean([f.mean(axis=(1, 2)) for f in whole],
+                                  axis=0) > 6)
+    picture = slice(bars.min(), bars.max() + 1)  # rows that are not black bar
 
     panels = {False: [], True: []}
     for size in SIZES:
@@ -132,6 +152,8 @@ def main():
             for n in counts:
                 pick = slice(None) if n == len(memory) else \
                     rng.choice(len(memory), n, replace=False)
+                if args.skip_tiles:
+                    continue
                 rebuilt = nearest(memory[pick], mem_thumbs[pick], queries, adjust)
                 each = [psnr(a, b) for a, b in zip(rebuilt, queries)]
                 row = dict(tile_height=size[0], tile_width=size[1],
@@ -148,6 +170,21 @@ def main():
                          "adjusted" if adjust else "as is   ",
                          row["psnr_overall"], row["psnr_median"],
                          100 * row["share_30db"]), flush=True)
+            if args.ssim:
+                pairs = [(paste(nearest(memory, mem_thumbs, cut(f, size),
+                                        adjust), size)[picture], f[picture])
+                         for f in whole]
+                row = dict(tile_height=size[0], tile_width=size[1],
+                           memory_tiles=len(memory),
+                           brightness_adjusted=adjust, frames=len(pairs),
+                           ssim=float(np.mean([ssim(a, b) for a, b in pairs])),
+                           psnr=float(np.mean([psnr(a, b) for a, b in pairs])))
+                with open(args.ssim, "a") as f:
+                    f.write(json.dumps(row) + "\n")
+                print("tile %3dx%-3d memory %7d %s: whole frames SSIM %.3f, "
+                      "%.1f dB" % (size[1], size[0], len(memory),
+                                   "adjusted" if adjust else "as is   ",
+                                   row["ssim"], row["psnr"]), flush=True)
             if args.figure:
                 tiles = cut(shown, size)
                 panels[adjust].append(

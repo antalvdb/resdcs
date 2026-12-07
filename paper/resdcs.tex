@@ -58,7 +58,8 @@ the library serves films it was not learned from and the key grows to
 it to 3.6--7.1 times the size of H.264 at equal PSNR. At fixed quality, store
 and key trade against each other with a loss, and as a two-part code the
 shortest message uses a library made from the film itself: on whole films
-it is 10 to 25\% shorter than the key alone under a shared library. Rebuilding a
+it is 10 to 25\% shorter than the key alone under a shared library at
+equal PSNR, and 5 to 9\% at equal structural similarity. Rebuilding a
 film from a frozen memory of another film, at seven fragment sizes from
 frame to block, shows a steady slope from 15 to 34\dB: in pixel space the
 fragments that carry meaning do not recur across films, and the fragments
@@ -329,8 +330,11 @@ a range of qualities we report the rate difference of
 \citet{bjontegaard2001}: the mean difference in the logarithm of the size
 over the range of PSNR that the two curves share, with monotone piecewise
 cubic interpolation between the measured points, given as a percentage or
-as a factor. \todo{Add standard test sequences, a
-perceptual measure (SSIM or VMAF), and H.265/AV1 baselines.}
+as a factor. For whole films we also measure structural similarity
+(SSIM) \citep{wang2004}, on the brightness of every frame with the
+standard $11\times 11$ Gaussian window, and take rate differences at equal
+SSIM on the scale $-10\log_{10}(1-\mathrm{SSIM})$. \todo{Add standard
+test sequences, VMAF, and H.265/AV1 baselines.}
 
 \subsection{Whole colour components}
 
@@ -728,6 +732,45 @@ The same curves place the coder against x264: with a shared library the
 key is 3.6 to 7.1 times larger at equal PSNR, with the film's own library
 3.0 to 6.1 times.
 
+\paragraph{Structural similarity.} PSNR is the measure the libraries are
+fitted to: k-means minimises squared error. Table~\ref{tab:ssim} repeats
+the rate differences at equal SSIM. The order of the libraries is the same
+but the distances shrink: the film's own library is 5 to 9\% smaller than
+the key under the shared library, where it was 10 to 25\% at equal PSNR,
+and the joint library is level with the shared one (5\% smaller to 2\%
+larger). A library fitted to the film lowers the squared error more than
+it improves the structure of the picture, so that part of its advantage is
+an advantage in the measure it was trained on. Against x264 the distance
+is about the same as at equal PSNR, 5.0 to 6.7 times with a shared library
+and 4.8 to 6.2 times with the film's own. For Payload no comparison can be
+made: x264 works on colour at half resolution, which for this dark film
+with saturated colours limits the SSIM of the rebuilt RGB frame to 0.97
+before any coding loss (0.998 for Tears of Steel), below the 0.968 to
+0.981 that the block coder reaches. The same ceiling holds x264's PSNR
+down at high rates, which flatters the block coder for Payload in
+Table~\ref{tab:fullfilms} as well.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lcrrrr}
+\toprule
+& SSIM, shared library & \shortstack{joint to\\shared} &
+\shortstack{own to\\shared} & \shortstack{shared\\to x264} &
+\shortstack{own to\\x264} \\
+\midrule
+Tears of Steel & 0.946--0.969 & $-5\%$ & $-9\%$ & $\times 6.6$ & $\times 6.1$ \\
+Sintel & 0.939--0.963 & $-3\%$ & $-8\%$ & $\times 6.7$ & $\times 6.2$ \\
+Payload & 0.968--0.980 & $+2\%$ & $-5\%$ & -- & -- \\
+Cosmos Laundromat & 0.952--0.972 & $-2\%$ & $-6\%$ & $\times 5.0$ & $\times 4.8$ \\
+\bottomrule
+\end{tabular}
+\caption{Rate differences on whole films at equal SSIM, as in the right
+half of Table~\ref{tab:fullfilms}. The second column is the range of SSIM
+with the shared library at $\tau$ from 128 to 16. A dash: x264 does not
+reach the block coder's SSIM at any rate.}
+\label{tab:ssim}
+\end{table}
+
 \begin{table}[t]
 \centering
 \small\setlength{\tabcolsep}{3.5pt}
@@ -882,27 +925,35 @@ We do this for seven tile sizes, from the whole frame, cropped to
 $672\times 544$, down to $8\times 8$ pixels, and in two ways: with the
 stored tile as it is, or with its mean brightness shifted to that of the
 tile it replaces, which is what the 8 bits of mean do in the block coder.
-Tiles that are nearly black are left out.
+Tiles that are nearly black are left out. Because PSNR cannot tell a
+tile with the right structure from one with merely the right brightness,
+we also rebuild twelve whole frames at every tile size and measure their
+structural similarity (SSIM) to the source \citep{wang2004}, on brightness,
+with the standard $11\times 11$ Gaussian window.
 
 \begin{table}[t]
 \centering
-\begin{tabular}{rrrrrr}
+\small
+\begin{tabular}{rrrrrrrr}
 \toprule
-Tile & Tiles in & \multicolumn{2}{c}{Median PSNR} & At least & Gain from \\
-(pixels) & memory & as is & brightness shifted & 30\dB & 400 times more memory \\
+Tile & Tiles in & \multicolumn{2}{c}{Median PSNR} & At least &
+\multicolumn{2}{c}{SSIM of whole frames} & Gain from 400 \\
+(pixels) & memory & as is & shifted & 30\dB & as is & shifted & times more memory \\
 \midrule
-$672\times 544$ & 2{,}160 & 14.8\dB & 14.9\dB & 0\% & \\
-$336\times 272$ & 8{,}640 & 16.6\dB & 16.8\dB & 0\% & \\
-$168\times 136$ & 34{,}560 & 16.5\dB & 17.0\dB & 1\% & \\
-$84\times 68$ & 138{,}240 & 18.9\dB & 19.5\dB & 6\% & \\
-$42\times 34$ & 400{,}000 & 22.2\dB & 23.5\dB & 19\% & 1.8\dB \\
-$21\times 17$ & 400{,}000 & 26.7\dB & 28.2\dB & 37\% & 2.8\dB \\
-$8\times 8$ & 400{,}000 & 34.4\dB & 36.6\dB & 66\% & 4.8\dB \\
+$672\times 544$ & 2{,}160 & 14.8\dB & 14.9\dB & 0\% & 0.30 & 0.31 & \\
+$336\times 272$ & 8{,}640 & 16.6\dB & 16.8\dB & 0\% & 0.36 & 0.36 & \\
+$168\times 136$ & 34{,}560 & 16.5\dB & 17.0\dB & 1\% & 0.42 & 0.43 & \\
+$84\times 68$ & 138{,}240 & 18.9\dB & 19.5\dB & 6\% & 0.51 & 0.53 & \\
+$42\times 34$ & 400{,}000 & 22.2\dB & 23.5\dB & 19\% & 0.60 & 0.62 & 1.8\dB \\
+$21\times 17$ & 400{,}000 & 26.7\dB & 28.2\dB & 37\% & 0.72 & 0.76 & 2.8\dB \\
+$8\times 8$ & 400{,}000 & 34.4\dB & 36.6\dB & 66\% & 0.88 & 0.92 & 4.8\dB \\
 \bottomrule
 \end{tabular}
 \caption{Sintel rebuilt from a frozen memory of Tears of Steel fragments:
-quality of the rebuilt tile by tile size (6{,}000 tiles per size). The share
-at 30\dB\ or better is for tiles as they are. The last column compares
+quality of the rebuilt tile by tile size (6{,}000 tiles per size), without
+and with the stored tile's brightness shifted. The share at 30\dB\ or
+better is for tiles as they are. SSIM \citep{wang2004} is the mean over
+twelve frames rebuilt whole, black bars left out. The last column compares
 memories of 1{,}000 and 400{,}000 tiles; for larger tiles the footage does
 not supply 400{,}000 (from 1{,}000 to all tiles available the gain is 0.1,
 0.3, 0.9 and 1.2\dB\ from the top row down).}
@@ -912,7 +963,10 @@ not supply 400{,}000 (from 1{,}000 to all tiles available the gain is 0.1,
 Table~\ref{tab:frozen} and Figure~\ref{fig:frozen} show a steady slope and
 no threshold. Down to tiles of $84\times 68$ pixels the rebuilt frame is a
 collage of the other film. Around $21\times 17$ the scene becomes
-recognisable, and at $8\times 8$ it is the scene. At no size is a fragment
+recognisable, and at $8\times 8$ it is the scene. Structural similarity
+tells the same story: it rises evenly from 0.30 to 0.88 without a step,
+and frames built from tiles of $84\times 68$ pixels or more stay near 0.5
+or below. At no size is a fragment
 both large enough to show something and common enough to be found in
 another film. The value of a larger memory depends on scale in the same way:
 four hundred times more memory improves $8\times 8$ blocks by 4.8\dB\ and
@@ -988,7 +1042,8 @@ this arithmetic: a 4\,GB store for sixteen films leaves a few hundred bytes
 per snippet. A store earns its place in the sum only by being shared among
 many films, and the two stores that reach good quality are not: the store
 of components holds each film separately, and the shared library of blocks
-is beaten by a library made for the one film, on whole films by 10 to 25\%.
+is beaten by a library made for the one film, on whole films by 10 to 25\% at equal PSNR
+and 5 to 9\% at equal SSIM.
 
 \paragraph{What a store offers that a fitted model does not.} The four
 properties of the introduction hold for the store of whole components
@@ -1068,7 +1123,7 @@ they come. \todo{Compare at equal token budget with a published tokeniser,
 or state clearly that this comparison is left open. Discuss what the learned
 decoder adds over table lookup.}
 
-\paragraph{Limitations.} Four short films at one resolution; PSNR only;
+\paragraph{Limitations.} Four short films at one resolution; PSNR and SSIM only;
 one machine; H.264 as the only reference coder; no subjective evaluation
 beyond informal viewing.
 

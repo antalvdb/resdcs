@@ -6,6 +6,9 @@ curves are averaged over the PSNR range they share, and the difference is
 reported as a percentage of the reference's size.  +100% means twice the
 size of the reference at equal quality, averaged over the range.
 
+For the whole films the same is done with SSIM in place of PSNR, on the
+scale -10 log10(1 - SSIM), where the runs recorded it.
+
     python experiments/rate_difference.py experiments/results
 """
 
@@ -18,6 +21,7 @@ from collections import defaultdict
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
+from quality import to_db
 from tradeoff_summary import frontier, load
 
 MB = 1e6
@@ -42,12 +46,12 @@ def rate_difference(reference, other):
     return 100 * (math.exp(mean[1] - mean[0]) - 1), lo, hi
 
 
-def show(name, result):
+def show(name, result, unit="dB"):
     if result is None:
         print("    %-34s no common range" % name)
     else:
-        print("    %-34s %+8.0f%%   (x%.2f)   over %.1f-%.1f dB" % (
-            name, result[0], 1 + result[0] / 100, result[1], result[2]))
+        print("    %-34s %+8.0f%%   (x%.2f)   over %.1f-%.1f %s" % (
+            name, result[0], 1 + result[0] / 100, result[1], result[2], unit))
 
 
 def main():
@@ -71,26 +75,30 @@ def main():
     show("own 8x8, 65536", rate_difference(excerpt["shared 8x8, 65536"],
                                            excerpt["own 8x8, 65536"]))
 
-    reference = defaultdict(list)
-    for r in rows("reference_x264_full.jsonl"):
-        reference[os.path.splitext(r["film"])[0]].append(
-            (r["psnr"], r["bytes"] / MB))
-    films = defaultdict(lambda: defaultdict(list))
-    for r in rows("full_films.jsonl"):
-        film, kind = r["label"].split(" | ")
-        films[film][kind].append(
-            (r["psnr"], (r["picture_key_bytes"] + r["library_in_key"]) / MB))
-    for film, kinds in films.items():
-        print("%s (whole film):" % film)
-        for kind in ("shared", "joint", "own"):
-            if kind in kinds and film in reference:
-                show(kind + " against x264",
-                     rate_difference(reference[film], kinds[kind]))
-        for kind in ("joint", "own"):
-            if kind in kinds:
-                show(kind + " against shared",
-                     rate_difference(kinds["shared"], kinds[kind]))
-
+    for measure, unit in (("psnr", "dB"), ("ssim", "dB of SSIM")):
+        def quality(r):
+            return r["psnr"] if measure == "psnr" else to_db(r["ssim"])
+        reference = defaultdict(list)
+        for r in rows("reference_x264_full.jsonl"):
+            if measure in r:
+                reference[os.path.splitext(r["film"])[0]].append(
+                    (quality(r), r["bytes"] / MB))
+        films = defaultdict(lambda: defaultdict(list))
+        for r in rows("full_films.jsonl"):
+            if measure in r:
+                film, kind = r["label"].split(" | ")
+                films[film][kind].append((quality(r), (
+                    r["picture_key_bytes"] + r["library_in_key"]) / MB))
+        for film, kinds in films.items():
+            print("%s (whole film), at equal %s:" % (film, measure.upper()))
+            for kind in ("shared", "joint", "own"):
+                if kind in kinds and film in reference:
+                    show(kind + " against x264",
+                         rate_difference(reference[film], kinds[kind]), unit)
+            for kind in ("joint", "own"):
+                if kind in kinds and "shared" in kinds:
+                    show(kind + " against shared",
+                         rate_difference(kinds["shared"], kinds[kind]), unit)
 
 if __name__ == "__main__":
     main()

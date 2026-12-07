@@ -54,7 +54,7 @@ library, where H.264 needs 7\,MB. Read as a two-part code, the shortest
 message uses a library learned from the film itself and sent with it, of a
 size that grows with the quality asked for, and this message is shorter
 than the key alone under a library shared in advance, by 10 to 25\% on
-whole films. Sharing is absent
+whole films at equal PSNR and 5 to 9\% at equal SSIM. Sharing is absent
 where it would pay: a store of whole components holds each film separately,
 and a film rebuilt from a frozen memory of another film loses quality
 steadily from block to frame, so that fragments large enough to show
@@ -285,6 +285,13 @@ is the film itself, the shorter the key. For the collection, four libraries
 of 3\,MB (319\,MB in all) beat one (336\,MB), and both beat a library held
 in advance (386\,MB of keys). Against x264 the key is 3.6 to 7.1 times
 larger with a shared library and 3.0 to 6.1 times with the film's own.
+At equal structural similarity (SSIM~\cite{wang2004} on brightness) the
+order is the same but the film's own library gains only 5 to 9\%, and the
+joint library is level with the shared one: k-means fits squared error,
+so part of a fitted library's advantage lies in the measure it was
+trained on. Against x264 the distance at equal SSIM is 5.0 to 6.7 times
+for three films; for Payload x264's half-resolution colour caps the SSIM
+of RGB frames at 0.97, below the block coder's.
 
 \begin{table}[t]
 \centering\small
@@ -395,7 +402,8 @@ can do for a film it has never seen. A memory is filled with fragments of
 three minutes of Tears of Steel and frozen; three minutes of Sintel are
 rebuilt by replacing every tile of every component with the most similar
 stored tile, for seven tile sizes (Table~\ref{tab:frozen}, Figure~\ref{fig:frozen}). Quality falls
-steadily as tiles grow, with no step: at no size is a fragment both large
+steadily as tiles grow, in PSNR and in structural similarity
+(SSIM~\cite{wang2004}, on twelve frames rebuilt whole), with no step: at no size is a fragment both large
 enough to show something and common enough to be found in another film.
 More memory helps only at small scale: 400 times more tiles gain 4.8\dB\
 for $8\times 8$ blocks and 1.8\dB\ at $42\times 34$.
@@ -410,6 +418,7 @@ $84{\times}68$ & $42{\times}34$ & $21{\times}17$ & $8{\times}8$ \\
 Median PSNR (dB) & 14.8 & 16.6 & 16.5 & 18.9 & 22.2 & 26.7 & 34.4 \\
 Brightness shifted & 14.9 & 16.8 & 17.0 & 19.5 & 23.5 & 28.2 & 36.6 \\
 At least 30\dB & 0\% & 0\% & 1\% & 6\% & 19\% & 37\% & 66\% \\
+SSIM, whole frames & 0.30 & 0.36 & 0.42 & 0.51 & 0.60 & 0.72 & 0.88 \\
 \bottomrule
 \end{tabular}
 \caption{Sintel rebuilt from a frozen memory of Tears of Steel tiles (up to
@@ -459,7 +468,7 @@ fragments that generalise carry none. Neural tokenisers can be read as a
 way of finding units that are both, by learning a space in which they
 exist; whether such units can be had without a learned representation is
 the question this study leaves open. Limitations: four short films, one
-resolution, PSNR only, and H.264 as the only reference.
+resolution, PSNR and SSIM only, and H.264 as the only reference.
 
 \paragraph{Acknowledgements and availability.} Tears of Steel, Sintel and
 Cosmos Laundromat: Blender Foundation, CC BY 3.0. Payload: Stu Willis, CC

@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from resdcs import codec
+from quality import mean_ssim
 
 G = SimpleNamespace(width=680, height=550, fps=24)
 
@@ -47,12 +48,17 @@ def main():
             scores = [min(codec.psnr(a, b), 99.0) for a, b in zip(
                 codec.read_frames(out, G),
                 codec.read_frames(args.film, G, args.frames))]
+            ssim, _ = mean_ssim(zip(
+                codec.read_frames(out, G),
+                codec.read_frames(args.film, G, args.frames)))
             row = dict(film=os.path.basename(args.film), crf=crf,
                        frames=len(scores), bytes=os.path.getsize(out),
-                       psnr=float(np.mean(scores)), worst=float(min(scores)))
+                       psnr=float(np.mean(scores)), worst=float(min(scores)),
+                       ssim=ssim)
             with open(args.out, "a") as f:
                 f.write(json.dumps(row) + "\n")
-            print("crf %d: %.2f dB, %.2f MB" % (crf, row["psnr"], row["bytes"] / 1e6),
+            print("crf %d: %.2f dB, SSIM %.4f, %.2f MB"
+                  % (crf, row["psnr"], ssim, row["bytes"] / 1e6),
                   flush=True)
 
 

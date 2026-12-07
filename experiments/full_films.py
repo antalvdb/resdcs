@@ -6,7 +6,7 @@ learned from the film itself and sent along with the key ("own"), and with
 one library learned from all films together and sent once ("joint").
 
     python experiments/full_films.py WORKDIR OUT.jsonl FILM FILM [FILM ...]
-        [--thresholds 16 64] [--shapes 65536]
+        [--thresholds 16 64] [--shapes 65536] [--ssim]
 
 WORKDIR receives the libraries and, while a run lasts, its key.
 """
@@ -33,6 +33,8 @@ def main():
     ap.add_argument("--thresholds", type=float, nargs="+", default=[16, 64])
     ap.add_argument("--shapes", type=int, default=65536)
     ap.add_argument("--kinds", nargs="+", default=["shared", "own", "joint"])
+    ap.add_argument("--ssim", action="store_true",
+                    help="also measure SSIM (decodes every key once)")
     args = ap.parse_args()
     os.makedirs(args.workdir, exist_ok=True)
     names = [os.path.splitext(os.path.basename(f))[0] for f in args.films]
@@ -52,7 +54,8 @@ def main():
                 # the library's packed size is recorded for "own" and
                 # "joint"; a joint library is sent once for all films
                 run(film, store, key, args.out, "%s | %s" % (name, kind),
-                    kind != "shared", predict=True, threshold=t)
+                    kind != "shared", ssim=args.ssim, predict=True,
+                    threshold=t)
             os.remove(key)
 
 

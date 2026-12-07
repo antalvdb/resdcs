@@ -1,0 +1,14 @@
+{"tile_height": 544, "tile_width": 672, "memory_tiles": 2160, "brightness_adjusted": false, "frames": 12, "ssim": 0.3047021913031737, "psnr": 12.01461041823525}
+{"tile_height": 544, "tile_width": 672, "memory_tiles": 2160, "brightness_adjusted": true, "frames": 12, "ssim": 0.30581260720888775, "psnr": 12.27549841133866}
+{"tile_height": 272, "tile_width": 336, "memory_tiles": 8640, "brightness_adjusted": false, "frames": 12, "ssim": 0.35617563252647716, "psnr": 13.827543027990506}
+{"tile_height": 272, "tile_width": 336, "memory_tiles": 8640, "brightness_adjusted": true, "frames": 12, "ssim": 0.35850875203808147, "psnr": 14.089701849969524}
+{"tile_height": 136, "tile_width": 168, "memory_tiles": 34560, "brightness_adjusted": false, "frames": 12, "ssim": 0.4205363752941291, "psnr": 15.403751114569971}
+{"tile_height": 136, "tile_width": 168, "memory_tiles": 34560, "brightness_adjusted": true, "frames": 12, "ssim": 0.4327865540981293, "psnr": 15.898201080714903}
+{"tile_height": 68, "tile_width": 84, "memory_tiles": 138240, "brightness_adjusted": false, "frames": 12, "ssim": 0.5073449909687042, "psnr": 17.59640174272948}
+{"tile_height": 68, "tile_width": 84, "memory_tiles": 138240, "brightness_adjusted": true, "frames": 12, "ssim": 0.5250761384765307, "psnr": 18.118630390682572}
+{"tile_height": 34, "tile_width": 42, "memory_tiles": 400000, "brightness_adjusted": false, "frames": 12, "ssim": 0.5979115491112074, "psnr": 20.779433764453053}
+{"tile_height": 34, "tile_width": 42, "memory_tiles": 400000, "brightness_adjusted": true, "frames": 12, "ssim": 0.6226708094278971, "psnr": 21.803249016487253}
+{"tile_height": 17, "tile_width": 21, "memory_tiles": 400000, "brightness_adjusted": false, "frames": 12, "ssim": 0.7191332827011744, "psnr": 24.28777327629911}
+{"tile_height": 17, "tile_width": 21, "memory_tiles": 400000, "brightness_adjusted": true, "frames": 12, "ssim": 0.7551102116703987, "psnr": 25.537041525648874}
+{"tile_height": 8, "tile_width": 8, "memory_tiles": 400000, "brightness_adjusted": false, "frames": 12, "ssim": 0.8839120666186014, "psnr": 29.332670193401466}
+{"tile_height": 8, "tile_width": 8, "memory_tiles": 400000, "brightness_adjusted": true, "frames": 12, "ssim": 0.9165588517983755, "psnr": 31.06003153681851}
