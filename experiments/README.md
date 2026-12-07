@@ -14,6 +14,7 @@ Results are appended to JSON-lines files in `results/`.
 | `lossless_store.py` | The component store with lossless (PNG) snippets: exact reproduction, a second film added and removed again, and two lossless coders for comparison |
 | `full_films.py` | Whole films coded with a library learned from other films, from the film itself, or from all films together |
 | `speed.py` | Encoding and playback rates of the three coders, measured the same way |
+| `rate_difference.py` | Bjøntegaard rate differences between coders and against x264, on the excerpt and on whole films |
 | `tradeoff_summary.py` | Interpolates the results at common qualities and writes the plot data in `paper/figures/` |
 
 The runs in `results/` used the first three minutes of Tears of Steel as the

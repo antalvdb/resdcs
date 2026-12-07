@@ -55,10 +55,10 @@ holds the film itself and almost nothing in it is reused by other films.
 When a pointer selects an $8\times 8$ block from a fixed library of 9\,MB,
 the library serves films it was not learned from and the key grows to
 220--320\,MB per film; predicting each frame from the previous one brings
-it within a factor 3 to 6 of H.264 at equal PSNR. At fixed quality, store
+it to 3.6--7.1 times the size of H.264 at equal PSNR. At fixed quality, store
 and key trade against each other with a loss, and as a two-part code the
 shortest message uses a library made from the film itself: on whole films
-it is 11 to 26\% shorter than the key alone under a shared library. Rebuilding a
+it is 10 to 25\% shorter than the key alone under a shared library. Rebuilding a
 film from a frozen memory of another film, at seven fragment sizes from
 frame to block, shows a steady slope from 15 to 34\dB: in pixel space the
 fragments that carry meaning do not recur across films, and the fragments
@@ -324,7 +324,12 @@ in the acknowledgements. Quality is the mean over frames of the PSNR of the
 rebuilt RGB frame against the source scaled to $680\times 550$; we also
 report the worst frame. As a reference we encode the same RGB frames with
 x264 \citep{x264} at the medium preset and several constant-rate-factor
-settings and measure in the same way. \todo{Add standard test sequences, a
+settings and measure in the same way. Where two coders are compared over
+a range of qualities we report the rate difference of
+\citet{bjontegaard2001}: the mean difference in the logarithm of the size
+over the range of PSNR that the two curves share, with monotone piecewise
+cubic interpolation between the measured points, given as a percentage or
+as a factor. \todo{Add standard test sequences, a
 perceptual measure (SSIM or VMAF), and H.265/AV1 baselines.}
 
 \subsection{Whole colour components}
@@ -511,7 +516,8 @@ films at $\tau=32$. Prediction makes the keys 2.1 to 3.7 times smaller at
 about the same quality; 86--95\% of all blocks are copies. Of the 131\,MB
 for Tears of Steel, 108\,MB is block numbers, 17\,MB modes and 6\,MB motion
 vectors. Against x264 at equal PSNR, the keys without prediction are 7 to 18
-times larger and the predicted keys 3 to 6 times.
+times larger and the predicted keys 3 to 6 times at these settings;
+Section~\ref{sec:tug} gives rate differences over a range of qualities.
 
 \begin{table}[t]
 \centering
@@ -527,8 +533,7 @@ Cosmos Laundromat & 219\,MB, 38.1\dB & 87\,MB, 39.1\dB & 2.5 & $\approx$16\,MB \
 \end{tabular}
 \caption{Picture part of the key with and without prediction between
 frames. The x264 sizes are interpolated between two runs at neighbouring
-settings. \todo{Replace by a rate-difference measure
-\citep{bjontegaard2001} over full curves.}}
+settings.}
 \label{tab:predicted}
 \end{table}
 
@@ -711,34 +716,46 @@ other three films, which is the shared library in the sense above; one
 learned from the film itself; and one learned from all four films together
 and sent once, which is the best a single library can do for this
 collection. For every film the library of its own gives the shortest
-message, by 11 to 26\%, although the shared library is counted as free. The
+message, by 10 to 25\% in rate difference, although the shared library is
+counted as free. The
 joint library falls between the two, for every film: the more of the
 library's training material is the film itself, the shorter the key. As a
-two-part code for the collection, four libraries of 3\,MB (372\,MB in all)
-beat one library of 3\,MB (396\,MB) and both beat a library held in advance
-(457\,MB of keys). What a film needs from a library is specific to the
+two-part code for the collection, four libraries of 3\,MB (354\,MB in all)
+beat one library of 3\,MB (379\,MB) and both beat a library held in advance
+(434\,MB of keys). What a film needs from a library is specific to the
 film, and the cost of saying so, 3\,MB, is small against what it saves.
+The same curves place the coder against x264: with a shared library the
+key is 3.6 to 7.1 times larger at equal PSNR, with the film's own library
+3.0 to 6.1 times.
 
 \begin{table}[t]
 \centering
-\begin{tabular}{llrrrr}
+\small\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{llrrrrrr}
 \toprule
-& Quality & Shared & Joint & Own & Own against shared \\
+& & \multicolumn{3}{c}{Key at equal quality (MB)} &
+\multicolumn{3}{c}{Rate difference} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+& Quality & Shared & Joint & Own & \shortstack{own to\\shared} &
+\shortstack{shared\\to x264} & \shortstack{own to\\x264} \\
 \midrule
-Tears of Steel & 35.4\dB & 152.0 & 117.1 & 108.6 + 3.1 & 26\% \\
-Sintel & 37.3\dB & 140.0 & 125.4 & 114.4 + 3.3 & 16\% \\
-Payload & 40.9\dB & 69.0 & 64.4 & 59.0 + 2.7 & 11\% \\
-Cosmos Laundromat & 39.4\dB & 96.0 & 85.7 & 77.3 + 3.0 & 16\% \\
+Tears of Steel & 35.3\dB & 145.5 & 113.2 & 104.7 + 3.1 & $-25\%$ & $\times 5.8$ & $\times 4.5$ \\
+Sintel & 37.1\dB & 132.5 & 119.8 & 108.8 + 3.3 & $-15\%$ & $\times 7.1$ & $\times 6.1$ \\
+Payload & 40.7\dB & 65.5 & 61.6 & 56.1 + 2.7 & $-10\%$ & $\times 3.6$ & $\times 3.0$ \\
+Cosmos Laundromat & 39.2\dB & 90.4 & 81.0 & 72.7 + 3.0 & $-16\%$ & $\times 5.5$ & $\times 4.6$ \\
 \midrule
-All four & & 457.0 & 392.6 + 3.1 & 359.3 + 12.2 & 19\% \\
+All four & & 433.9 & 375.6 + 3.1 & 342.3 + 12.2 & & & \\
 \bottomrule
 \end{tabular}
-\caption{Picture keys in MB for whole films with prediction, at the same
-quality for the three libraries of a film (interpolated between runs at
-$\tau=16$ and $\tau=64$). Shared: learned from the other three films and
-held in advance (8.4\,MB, not counted). Joint: learned from all four films
-and sent once. Own: learned from the film and sent with it. A number after
-the plus sign is a library, compressed with LZMA.}
+\caption{Whole films with prediction. Left: picture keys at the same
+quality for the three libraries of a film, interpolated between runs at
+$\tau$ from 16 to 128 (joint: 16 and 64). Shared: learned from the other
+three films and held in advance (8.4\,MB, not counted). Joint: learned from
+all four films and sent once. Own: learned from the film and sent with it.
+A number after the plus sign is a library, compressed with LZMA. Right:
+rate differences \citep{bjontegaard2001} over the range of quality that two
+curves share, 1.2 to 2.6\dB\ wide; the film's own library is counted in its
+size.}
 \label{tab:fullfilms}
 \end{table}
 
@@ -970,7 +987,7 @@ this arithmetic: a 4\,GB store for sixteen films leaves a few hundred bytes
 per snippet. A store earns its place in the sum only by being shared among
 many films, and the two stores that reach good quality are not: the store
 of components holds each film separately, and the shared library of blocks
-is beaten by a library made for the one film, on whole films by 11 to 26\%.
+is beaten by a library made for the one film, on whole films by 10 to 25\%.
 
 \paragraph{What a store offers that a fitted model does not.} The four
 properties of the introduction hold for the store of whole components
