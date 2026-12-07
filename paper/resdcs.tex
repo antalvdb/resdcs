@@ -30,7 +30,7 @@
 \input{figures/description_length}
 \newcommand{\curve}[2]{\edef\next{\noexpand\addplot[#1] coordinates {#2};}\next}
 
-\title{Non-neural memory-based video encoding and decoding}
+\title{Store against key: memory-based video coding}
 \author{Antal van den Bosch\\ Utrecht University, The Netherlands\\ \texttt{a.p.j.vandenbosch@uu.nl}}
 \ifdefined\final\date{December 2026}\else\date{Draft, December 2026}\fi
 
@@ -1082,8 +1082,15 @@ Sintel: \copyright\ copyright Blender Foundation, www.sintel.org, CC BY 3.0.
 Cosmos Laundromat: (CC) Blender Foundation, gooseberry.blender.org, CC BY
 3.0 according to the project site. Payload: Stu Willis, via Wikimedia Commons, CC BY-SA 3.0.
 Figure~\ref{fig:grid} shows re-encoded and cropped frames of these films.
-\todo{Statement on the use of an AI coding assistant in writing the software
-and this draft, as the venue requires.}
+
+\paragraph{Use of AI assistance.} The software, the experiments and the
+first draft of this text were produced with an AI coding assistant (Claude
+Code, Anthropic, with the model Claude Fable 5.2), working in interactive
+sessions under the author's direction; the assistant also carried out the
+literature search. The system is that of the author's 2006 sketch, and the
+research questions, the choice of experiments and the framing in terms of
+memory-based processing are the author's. The author has reviewed the
+code, the results and the text, and takes responsibility for them.
 
 \paragraph{Availability.} Code, tests and the measurements reported here:
 \citet{resdcs}.
