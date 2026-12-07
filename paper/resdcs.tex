@@ -917,10 +917,14 @@ colours.}
 
 \subsection{Speed}
 
-Table~\ref{tab:speed} gives encoding and playback rates. All coders rebuild
-sixteen films at once faster than the 24 frames per second needed. Decoding
-with prediction is the fastest for a single film, because most of each frame
-is left alone.
+Table~\ref{tab:speed} gives encoding and playback rates, all measured in
+the same way on Tears of Steel. All coders rebuild sixteen films at once
+faster than the 24 frames per second needed. Whole components are the
+fastest on every count, since a frame is three JPEG images to compress or
+decompress. Of the block coders, the one with prediction rebuilds a single
+film faster, because most of each frame is left alone, and a grid more
+slowly, because its tiles have to be rebuilt at full size before they are
+reduced.
 
 \begin{table}[t]
 \centering
@@ -928,14 +932,16 @@ is left alone.
 \toprule
 & Encoding & One film & Sixteen films, half size \\
 \midrule
-Whole components & \todo{} & \todo{} & \todo{} \\
-Blocks & 88\,fps & \todo{} & 63\,fps \\
-Blocks with prediction & 53\,fps & 450\,fps & 47\,fps \\
+Whole components (10\,KB snippets) & 241\,fps & 704\,fps & 196\,fps \\
+Blocks & 108\,fps & 151\,fps & 44\,fps \\
+Blocks with prediction & 64\,fps & 418\,fps & 36\,fps \\
 \bottomrule
 \end{tabular}
-\caption{Frames per second on a 10-core laptop; encoding uses all cores,
-playback is rebuilt in Python with NumPy. \todo{Fill the open cells under
-equal conditions.}}
+\caption{Frames per second on a 10-core laptop, mean of two runs.
+Encoding: the first 100 seconds, on all cores. Playback: picture and sound
+rebuilt in Python with NumPy and handed to the player, for the last two
+minutes of the film at full size and for sixteen staggered copies in a grid
+at half size (grid frames per second).}
 \label{tab:speed}
 \end{table}
 
