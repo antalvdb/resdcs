@@ -277,8 +277,9 @@ Other settings, on Cosmos Laundromat:
   34.0 and 36.1 dB. With 4 samples the 24-bit number replaces only 64 bits
   of sound, so here too the library does little of the work.
 - Grid view: tiles are built directly at reduced size from shapes that were
-  shrunk beforehand. On a 10-core laptop, 16 films at half size are rebuilt
-  at 63 frames per second where 24 are needed, and four at full size at 83.
+  shrunk beforehand. On a 10-core laptop, one film is rebuilt at about 150
+  frames per second and 16 films at half size at 44, where 24 are needed.
+  Encoding runs at 108 frames per second.
 - For reference, H.264 (x264, medium preset) at the same frame size reaches
   38.4 dB in 13 MB and 40.4 dB in 24 MB, with no shared store beyond the
   decoder itself. The block key needs 219 MB for 38.1 dB.
@@ -343,10 +344,12 @@ What it costs:
   playback starts at the beginning of a chunk (every 48 frames, where all
   blocks are sent in full) and runs forward from there. Chunks of 240 frames
   make the key only 3 to 5% smaller.
-- Encoding takes about 1.6 times as long (the motion search).
-- Decoding is, if anything, faster, because most of each frame is left
-  alone: one film is rebuilt at about 450 frames per second and a 16-film
-  grid at 47, where 24 are needed.
+- Encoding takes about 1.7 times as long (the motion search): 64 frames per
+  second against 108.
+- Decoding one film is faster, because most of each frame is left alone:
+  about 415 frames per second against 150. A 16-film grid is slower, 37
+  against 44 where 24 are needed, because its tiles are rebuilt at full size
+  before they are reduced.
 
 The remaining distance to H.264 has known causes: whole-pixel motion only,
 no prediction from within the same frame, no smoothing of block edges, and
@@ -380,9 +383,13 @@ Several films at once, as in the Sloot demonstrations:
 
 Every tile is rebuilt from its own four snippets per frame, with no caching;
 tiles are shown at half size (`--scale 1`, 2, 4 or 8) and the sound is that
-of the first tile. A 16-tile grid of Tears of Steel can be rebuilt at about
-90 grid frames per second from the 50 KB store and over 200 from the 5 KB
-store; 24 are needed.
+of the first tile. A 16-tile grid of Tears of Steel is rebuilt at about
+200 grid frames per second from the 10 KB store, and a single film at about
+700; 24 are needed. Encoding runs at about 240 frames per second.
+
+All speed figures in this README are for Tears of Steel on a 10-core laptop
+and come from `experiments/speed.py`, which times the three coders in the
+same way, playback including sound and the hand-off to the player.
 
 Useful encoder options: `--target-bytes`, `--quality` (fixed JPEG quality),
 `--no-near-reuse`, `--reuse-slack`, `--min-psnr`, `--max-frames`, `-j/--workers`
