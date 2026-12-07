@@ -280,36 +280,37 @@ Whole films confirm this (Table~\ref{tab:fullfilms}). With libraries of
 65{,}536 shapes, the film's own library gives the shortest message for
 every film, by 10 to 25\% in rate difference~\cite{bjontegaard2001}
 (mean difference in log size over the PSNR range two curves share). A joint library, learned from all four films
-and sent once, falls between the two: the more of the training material
+and sent once, falls between the two (1 to 19\%): the more of the training material
 is the film itself, the shorter the key. For the collection, four libraries
-of 3\,MB (354\,MB in all) beat one (379\,MB), and both beat a library held
-in advance (434\,MB of keys). Against x264 the key is 3.6 to 7.1 times
+of 3\,MB (319\,MB in all) beat one (336\,MB), and both beat a library held
+in advance (386\,MB of keys). Against x264 the key is 3.6 to 7.1 times
 larger with a shared library and 3.0 to 6.1 times with the film's own.
 
 \begin{table}[t]
 \centering\small
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{llrrrrrr}
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{llrrrrrrr}
 \toprule
 & & \multicolumn{3}{c}{Key at equal quality (MB)} &
-\multicolumn{3}{c}{Rate difference} \\
-\cmidrule(lr){3-5}\cmidrule(lr){6-8}
-& Quality & Shared & Joint & Own & \shortstack{own to\\shared} &
+\multicolumn{4}{c}{Rate difference} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-9}
+& Quality & Shared & Joint & Own & \shortstack{joint to\\shared} &
+\shortstack{own to\\shared} &
 \shortstack{shared\\to x264} & \shortstack{own to\\x264} \\
 \midrule
-Tears of Steel & 35.3\dB & 145.5 & 113.2 & 104.7 + 3.1 & $-25\%$ & $\times 5.8$ & $\times 4.5$ \\
-Sintel & 37.1\dB & 132.5 & 119.8 & 108.8 + 3.3 & $-15\%$ & $\times 7.1$ & $\times 6.1$ \\
-Payload & 40.7\dB & 65.5 & 61.6 & 56.1 + 2.7 & $-10\%$ & $\times 3.6$ & $\times 3.0$ \\
-Cosmos Laundromat & 39.2\dB & 90.4 & 81.0 & 72.7 + 3.0 & $-16\%$ & $\times 5.5$ & $\times 4.6$ \\
+Tears of Steel & 34.8\dB & 125.3 & 98.0 & 91.6 + 3.1 & $-19\%$ & $-25\%$ & $\times 5.8$ & $\times 4.5$ \\
+Sintel & 36.7\dB & 119.1 & 106.8 & 97.9 + 3.3 & $-8\%$ & $-15\%$ & $\times 7.1$ & $\times 6.1$ \\
+Payload & 40.4\dB & 59.4 & 55.4 & 50.8 + 2.7 & $-1\%$ & $-10\%$ & $\times 3.6$ & $\times 3.0$ \\
+Cosmos Laundromat & 38.8\dB & 82.0 & 73.1 & 66.1 + 3.0 & $-7\%$ & $-16\%$ & $\times 5.5$ & $\times 4.6$ \\
 \midrule
-All four & & 433.9 & 375.6 + 3.1 & 342.3 + 12.2 & & & \\
+All four & & 385.8 & 333.3 + 3.1 & 306.4 + 12.2 & & & & \\
 \bottomrule
 \end{tabular}
 \caption{Whole films. Left: picture keys at equal quality per film
 (interpolated between runs at $\tau=16$ to 128). Shared: learned from the
 other three films, held in advance, not counted. A number after the plus
 sign is a library sent along. Right: rate differences over the common
-range of quality (1.2 to 2.6\dB\ wide), the own library counted.}
+range of quality (1.2 to 2.6\dB\ wide), libraries sent along counted.}
 \label{tab:fullfilms}
 \end{table}
 
