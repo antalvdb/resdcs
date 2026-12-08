@@ -14,8 +14,8 @@ Results are appended to JSON-lines files in `results/`.
 | `lossless_store.py` | The component store with lossless (PNG) snippets: exact reproduction, a second film added and removed again, and two lossless coders for comparison |
 | `full_films.py` | Whole films coded with a library learned from other films, from the film itself, or from all films together |
 | `speed.py` | Encoding and playback rates of the three coders, measured the same way |
-| `rate_difference.py` | Bjøntegaard rate differences between coders and against x264, on the excerpt and on whole films, at equal PSNR and at equal SSIM |
-| `quality.py` | SSIM of two frames (used by `full_films.py --ssim`, `reference_x264.py` and `frozen_memory.py --ssim`) |
+| `rate_difference.py` | Bjøntegaard rate differences between coders and against x264, on the excerpt and on whole films, at equal PSNR, SSIM and VMAF |
+| `quality.py` | SSIM of two frames and VMAF of two frame streams (used by `full_films.py --ssim --vmaf`, `reference_x264.py` and `frozen_memory.py --ssim`) |
 | `tradeoff_summary.py` | Interpolates the results at common qualities and writes the plot data in `paper/figures/` |
 
 The runs in `results/` used the first three minutes of Tears of Steel as the

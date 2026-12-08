@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from resdcs import codec
-from quality import mean_ssim
+from quality import mean_ssim, vmaf
 
 G = SimpleNamespace(width=680, height=550, fps=24)
 
@@ -51,14 +51,17 @@ def main():
             ssim, _ = mean_ssim(zip(
                 codec.read_frames(out, G),
                 codec.read_frames(args.film, G, args.frames)))
+            score, _ = vmaf(zip(
+                codec.read_frames(out, G),
+                codec.read_frames(args.film, G, args.frames)), G)
             row = dict(film=os.path.basename(args.film), crf=crf,
                        frames=len(scores), bytes=os.path.getsize(out),
                        psnr=float(np.mean(scores)), worst=float(min(scores)),
-                       ssim=ssim)
+                       ssim=ssim, vmaf=score)
             with open(args.out, "a") as f:
                 f.write(json.dumps(row) + "\n")
-            print("crf %d: %.2f dB, SSIM %.4f, %.2f MB"
-                  % (crf, row["psnr"], ssim, row["bytes"] / 1e6),
+            print("crf %d: %.2f dB, SSIM %.4f, VMAF %.2f, %.2f MB"
+                  % (crf, row["psnr"], ssim, score, row["bytes"] / 1e6),
                   flush=True)
 
 

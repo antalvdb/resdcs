@@ -59,7 +59,7 @@ it to 3.6--7.1 times the size of H.264 at equal PSNR. At fixed quality, store
 and key trade against each other with a loss, and as a two-part code the
 shortest message uses a library made from the film itself: on whole films
 it is 10 to 25\% shorter than the key alone under a shared library at
-equal PSNR, and 5 to 9\% at equal structural similarity. Rebuilding a
+equal PSNR, and 4 to 10\% at equal SSIM or VMAF. Rebuilding a
 film from a frozen memory of another film, at seven fragment sizes from
 frame to block, shows a steady slope from 15 to 34\dB: in pixel space the
 fragments that carry meaning do not recur across films, and the fragments
@@ -333,8 +333,12 @@ cubic interpolation between the measured points, given as a percentage or
 as a factor. For whole films we also measure structural similarity
 (SSIM) \citep{wang2004}, on the brightness of every frame with the
 standard $11\times 11$ Gaussian window, and take rate differences at equal
-SSIM on the scale $-10\log_{10}(1-\mathrm{SSIM})$. \todo{Add standard
-test sequences, VMAF, and H.265/AV1 baselines.}
+SSIM on the scale $-10\log_{10}(1-\mathrm{SSIM})$. The third measure is
+VMAF \citep{li2016}, a model fitted to viewers' ratings, computed on
+every frame with libvmaf and its default model; that model was trained
+for larger pictures than ours, so we use its scores to compare coders on
+the same frames and not as ratings. \todo{Add standard test sequences and
+H.265/AV1 baselines.}
 
 \subsection{Whole colour components}
 
@@ -732,42 +736,52 @@ The same curves place the coder against x264: with a shared library the
 key is 3.6 to 7.1 times larger at equal PSNR, with the film's own library
 3.0 to 6.1 times.
 
-\paragraph{Structural similarity.} PSNR is the measure the libraries are
-fitted to: k-means minimises squared error. Table~\ref{tab:ssim} repeats
-the rate differences at equal SSIM. The order of the libraries is the same
-but the distances shrink: the film's own library is 5 to 9\% smaller than
-the key under the shared library, where it was 10 to 25\% at equal PSNR,
-and the joint library is level with the shared one (5\% smaller to 2\%
-larger). A library fitted to the film lowers the squared error more than
-it improves the structure of the picture, so that part of its advantage is
-an advantage in the measure it was trained on. Against x264 the distance
-is about the same as at equal PSNR, 5.0 to 6.7 times with a shared library
-and 4.8 to 6.2 times with the film's own. For Payload no comparison can be
-made: x264 works on colour at half resolution, which for this dark film
-with saturated colours limits the SSIM of the rebuilt RGB frame to 0.97
-before any coding loss (0.998 for Tears of Steel), below the 0.968 to
-0.981 that the block coder reaches. The same ceiling holds x264's PSNR
-down at high rates, which flatters the block coder for Payload in
-Table~\ref{tab:fullfilms} as well.
+\paragraph{Structural similarity and VMAF.} PSNR is the measure the
+libraries are fitted to: k-means minimises squared error.
+Table~\ref{tab:ssim} repeats the rate differences at equal SSIM and at
+equal VMAF. The order of the libraries is the same but the distances
+shrink: the film's own library is 5 to 9\% smaller than the key under the
+shared library at equal SSIM and 4 to 10\% at equal VMAF, where it was 10
+to 25\% at equal PSNR, and the joint library is nearly level with the
+shared one (7\% smaller to 2\% larger). A library fitted to the film
+lowers the squared error more than it improves the picture as these two
+measures see it, so that half or more of its advantage is an advantage
+in the measure it was trained on. Against x264 the two measures disagree.
+At equal SSIM the distance is about the same as at equal PSNR, 5.0 to 6.7
+times with a shared library; at equal VMAF it is smaller and nearly the
+same for all four films, 4.1 to 4.9 times (3.7 to 4.7 with the film's own
+library). For Payload no comparison at equal SSIM can be made: x264 works
+on colour at half resolution, which for this dark film with saturated
+colours limits the SSIM of the rebuilt RGB frame to 0.97 before any coding
+loss (0.998 for Tears of Steel), below the 0.968 to 0.981 that the block
+coder reaches. The same ceiling holds x264's PSNR down at high rates,
+which flatters the block coder for Payload in Table~\ref{tab:fullfilms};
+VMAF, which rests on brightness, is not affected and puts Payload at 4.6
+times, in line with the other films.
 
 \begin{table}[t]
-\centering
-\begin{tabular}{lcrrrr}
+\centering\small
+\begin{tabular}{llcrrrr}
 \toprule
-& SSIM, shared library & \shortstack{joint to\\shared} &
+& & Range, shared library & \shortstack{joint to\\shared} &
 \shortstack{own to\\shared} & \shortstack{shared\\to x264} &
 \shortstack{own to\\x264} \\
 \midrule
-Tears of Steel & 0.946--0.969 & $-5\%$ & $-9\%$ & $\times 6.6$ & $\times 6.1$ \\
-Sintel & 0.939--0.963 & $-3\%$ & $-8\%$ & $\times 6.7$ & $\times 6.2$ \\
-Payload & 0.968--0.980 & $+2\%$ & $-5\%$ & -- & -- \\
-Cosmos Laundromat & 0.952--0.972 & $-2\%$ & $-6\%$ & $\times 5.0$ & $\times 4.8$ \\
+SSIM & Tears of Steel & 0.946--0.969 & $-5\%$ & $-9\%$ & $\times 6.6$ & $\times 6.1$ \\
+& Sintel & 0.939--0.963 & $-3\%$ & $-8\%$ & $\times 6.7$ & $\times 6.2$ \\
+& Payload & 0.968--0.980 & $+2\%$ & $-5\%$ & -- & -- \\
+& Cosmos Laundromat & 0.952--0.972 & $-2\%$ & $-6\%$ & $\times 5.0$ & $\times 4.8$ \\
+\midrule
+VMAF & Tears of Steel & 79.3--90.8 & $-7\%$ & $-10\%$ & $\times 4.9$ & $\times 4.4$ \\
+& Sintel & 79.0--89.0 & $-2\%$ & $-4\%$ & $\times 4.8$ & $\times 4.7$ \\
+& Payload & 80.7--89.4 & $+1\%$ & $-4\%$ & $\times 4.6$ & $\times 4.4$ \\
+& Cosmos Laundromat & 77.7--88.5 & $-4\%$ & $-9\%$ & $\times 4.1$ & $\times 3.7$ \\
 \bottomrule
 \end{tabular}
-\caption{Rate differences on whole films at equal SSIM, as in the right
-half of Table~\ref{tab:fullfilms}. The second column is the range of SSIM
-with the shared library at $\tau$ from 128 to 16. A dash: x264 does not
-reach the block coder's SSIM at any rate.}
+\caption{Rate differences on whole films at equal SSIM and at equal VMAF,
+as in the right half of Table~\ref{tab:fullfilms}. The range is that of
+the measure with the shared library at $\tau$ from 128 to 16. A dash: x264
+does not reach the block coder's SSIM at any rate.}
 \label{tab:ssim}
 \end{table}
 
@@ -1043,7 +1057,7 @@ per snippet. A store earns its place in the sum only by being shared among
 many films, and the two stores that reach good quality are not: the store
 of components holds each film separately, and the shared library of blocks
 is beaten by a library made for the one film, on whole films by 10 to 25\% at equal PSNR
-and 5 to 9\% at equal SSIM.
+and 4 to 10\% at equal SSIM or VMAF.
 
 \paragraph{What a store offers that a fitted model does not.} The four
 properties of the introduction hold for the store of whole components
@@ -1123,7 +1137,7 @@ they come. \todo{Compare at equal token budget with a published tokeniser,
 or state clearly that this comparison is left open. Discuss what the learned
 decoder adds over table lookup.}
 
-\paragraph{Limitations.} Four short films at one resolution; PSNR and SSIM only;
+\paragraph{Limitations.} Four short films at one resolution; PSNR, SSIM and VMAF as the only measures;
 one machine; H.264 as the only reference coder; no subjective evaluation
 beyond informal viewing.
 

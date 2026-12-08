@@ -6,7 +6,8 @@ learned from the film itself and sent along with the key ("own"), and with
 one library learned from all films together and sent once ("joint").
 
     python experiments/full_films.py WORKDIR OUT.jsonl FILM FILM [FILM ...]
-        [--thresholds 16 64] [--shapes 65536] [--ssim]
+        [--thresholds 16 64] [--shapes 65536] [--ssim] [--vmaf]
+        [--keep-keys]
 
 WORKDIR receives the libraries and, while a run lasts, its key.
 """
@@ -35,6 +36,10 @@ def main():
     ap.add_argument("--kinds", nargs="+", default=["shared", "own", "joint"])
     ap.add_argument("--ssim", action="store_true",
                     help="also measure SSIM (decodes every key once)")
+    ap.add_argument("--vmaf", action="store_true",
+                    help="also measure VMAF (decodes every key once)")
+    ap.add_argument("--keep-keys", action="store_true",
+                    help="leave every run's key in WORKDIR/keys")
     args = ap.parse_args()
     os.makedirs(args.workdir, exist_ok=True)
     names = [os.path.splitext(os.path.basename(f))[0] for f in args.films]
@@ -49,14 +54,20 @@ def main():
             else:
                 sources, path = args.films, os.path.join(args.workdir, "joint")
             store = library(path, sources, args.shapes)
-            key = os.path.join(args.workdir, "run.bkey")
             for t in args.thresholds:
+                key = os.path.join(args.workdir, "run.bkey")
+                if args.keep_keys:
+                    os.makedirs(os.path.join(args.workdir, "keys"), exist_ok=True)
+                    key = os.path.join(args.workdir, "keys", "%s_%s_t%g.bkey"
+                                       % (name, kind, t))
                 # the library's packed size is recorded for "own" and
                 # "joint"; a joint library is sent once for all films
                 run(film, store, key, args.out, "%s | %s" % (name, kind),
-                    kind != "shared", ssim=args.ssim, predict=True,
+                    kind != "shared", ssim=args.ssim, vmaf=args.vmaf,
+                    predict=True,
                     threshold=t)
-            os.remove(key)
+                if not args.keep_keys:
+                    os.remove(key)
 
 
 if __name__ == "__main__":

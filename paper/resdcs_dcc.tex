@@ -54,7 +54,7 @@ library, where H.264 needs 7\,MB. Read as a two-part code, the shortest
 message uses a library learned from the film itself and sent with it, of a
 size that grows with the quality asked for, and this message is shorter
 than the key alone under a library shared in advance, by 10 to 25\% on
-whole films at equal PSNR and 5 to 9\% at equal SSIM. Sharing is absent
+whole films at equal PSNR and 4 to 10\% at equal SSIM or VMAF. Sharing is absent
 where it would pay: a store of whole components holds each film separately,
 and a film rebuilt from a frozen memory of another film loses quality
 steadily from block to frame, so that fragments large enough to show
@@ -285,13 +285,14 @@ is the film itself, the shorter the key. For the collection, four libraries
 of 3\,MB (319\,MB in all) beat one (336\,MB), and both beat a library held
 in advance (386\,MB of keys). Against x264 the key is 3.6 to 7.1 times
 larger with a shared library and 3.0 to 6.1 times with the film's own.
-At equal structural similarity (SSIM~\cite{wang2004} on brightness) the
-order is the same but the film's own library gains only 5 to 9\%, and the
-joint library is level with the shared one: k-means fits squared error,
-so part of a fitted library's advantage lies in the measure it was
-trained on. Against x264 the distance at equal SSIM is 5.0 to 6.7 times
-for three films; for Payload x264's half-resolution colour caps the SSIM
-of RGB frames at 0.97, below the block coder's.
+At equal structural similarity (SSIM~\cite{wang2004} on brightness) or
+equal VMAF~\cite{li2016} the order is the same but the film's own library
+gains only 5 to 9\% and 4 to 10\%, and the joint library is nearly level
+with the shared one: k-means fits squared error, so half or more of a
+fitted library's advantage lies in the measure it was trained on. Against
+x264 the distance is 4.1 to 4.9 times at equal VMAF, and 5.0 to 6.7 times
+at equal SSIM for three films; for Payload x264's half-resolution colour
+caps the SSIM of RGB frames at 0.97, below the block coder's.
 
 \begin{table}[t]
 \centering\small
@@ -468,7 +469,7 @@ fragments that generalise carry none. Neural tokenisers can be read as a
 way of finding units that are both, by learning a space in which they
 exist; whether such units can be had without a learned representation is
 the question this study leaves open. Limitations: four short films, one
-resolution, PSNR and SSIM only, and H.264 as the only reference.
+resolution, PSNR, SSIM and VMAF only, and H.264 as the only reference.
 
 \paragraph{Acknowledgements and availability.} Tears of Steel, Sintel and
 Cosmos Laundromat: Blender Foundation, CC BY 3.0. Payload: Stu Willis, CC

@@ -7,7 +7,7 @@ reported as a percentage of the reference's size.  +100% means twice the
 size of the reference at equal quality, averaged over the range.
 
 For the whole films the same is done with SSIM in place of PSNR, on the
-scale -10 log10(1 - SSIM), where the runs recorded it.
+scale -10 log10(1 - SSIM), and with VMAF, where the runs recorded them.
 
     python experiments/rate_difference.py experiments/results
 """
@@ -40,7 +40,7 @@ def rate_difference(reference, other):
             psnr, np.log([s for _, s in points]))))
     lo = max(c[0][0] for c in curves)
     hi = min(c[0][-1] for c in curves)
-    if hi - lo < 0.25:
+    if hi - lo < 0.25:  # too little in common (dB or VMAF points)
         return None
     mean = [c[1].integrate(lo, hi) / (hi - lo) for c in curves]
     return 100 * (math.exp(mean[1] - mean[0]) - 1), lo, hi
@@ -75,9 +75,10 @@ def main():
     show("own 8x8, 65536", rate_difference(excerpt["shared 8x8, 65536"],
                                            excerpt["own 8x8, 65536"]))
 
-    for measure, unit in (("psnr", "dB"), ("ssim", "dB of SSIM")):
+    for measure, unit in (("psnr", "dB"), ("ssim", "dB of SSIM"),
+                          ("vmaf", "VMAF")):
         def quality(r):
-            return r["psnr"] if measure == "psnr" else to_db(r["ssim"])
+            return to_db(r["ssim"]) if measure == "ssim" else r[measure]
         reference = defaultdict(list)
         for r in rows("reference_x264_full.jsonl"):
             if measure in r:

@@ -55,7 +55,15 @@ def key_ssim(film, store, key, max_frames=None):
                          codec.read_frames(film, store, max_frames)))
 
 
-def run(film, store, key, out, label, sent_along, ssim=False, **settings):
+def key_vmaf(film, store, key, max_frames=None):
+    """Mean VMAF of the frames rebuilt from a key against the film."""
+    from quality import vmaf
+    return vmaf(zip(blocks.render_frames(key, store),
+                    codec.read_frames(film, store, max_frames)), store)
+
+
+def run(film, store, key, out, label, sent_along, ssim=False, vmaf=False,
+        **settings):
     stats = blocks.encode(film, store, key, **settings)
     picture = stats.stored_bytes - stats.audio_bytes
     row = dict(
@@ -71,13 +79,18 @@ def run(film, store, key, out, label, sent_along, ssim=False, **settings):
         row["ssim"], counted = key_ssim(film, store, key,
                                         settings.get("max_frames"))
         assert counted == stats.frames, (counted, stats.frames)
+    if vmaf:
+        row["vmaf"], counted = key_vmaf(film, store, key,
+                                        settings.get("max_frames"))
+        assert counted == stats.frames, (counted, stats.frames)
     with open(out, "a") as f:
         f.write(json.dumps(row) + "\n")
     print("%-28s %s: %.2f dB, key %.2f MB (+%.2f MB library), store %.2f MB"
           % (label, "t=%.3g" % row["threshold"] if row["predict"] else "plain",
              row["psnr"], picture / 1e6, row["library_in_key"] / 1e6,
              row["store_bytes"] / 1e6)
-          + (", SSIM %.4f" % row["ssim"] if ssim else ""), flush=True)
+          + (", SSIM %.4f" % row["ssim"] if ssim else "")
+          + (", VMAF %.2f" % row["vmaf"] if vmaf else ""), flush=True)
     return row["psnr"]
 
 
