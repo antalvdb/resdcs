@@ -55,7 +55,8 @@ holds the film itself and almost nothing in it is reused by other films.
 When a pointer selects an $8\times 8$ block from a fixed library of 9\,MB,
 the library serves films it was not learned from and the key grows to
 220--320\,MB per film; predicting each frame from the previous one brings
-it to 3.6--7.1 times the size of H.264 at equal PSNR. At fixed quality, store
+it to 3.6--7.1 times the size of H.264 at equal PSNR, and 9--17 times
+that of AV1. At fixed quality, store
 and key trade against each other with a loss, and as a two-part code the
 shortest message uses a library made from the film itself: on whole films
 it is 10 to 25\% shorter than the key alone under a shared library at
@@ -337,8 +338,10 @@ SSIM on the scale $-10\log_{10}(1-\mathrm{SSIM})$. The third measure is
 VMAF \citep{li2016}, a model fitted to viewers' ratings, computed on
 every frame with libvmaf and its default model; that model was trained
 for larger pictures than ours, so we use its scores to compare coders on
-the same frames and not as ratings. \todo{Add standard test sequences and
-H.265/AV1 baselines.}
+the same frames and not as ratings. On whole films two newer standard
+coders are run in the same way as x264: H.265 with x265 \citep{x265} at
+its medium preset, and AV1 with SVT-AV1 \citep{kossentini2020} at preset
+6. \todo{Add standard test sequences.}
 
 \subsection{Whole colour components}
 
@@ -759,6 +762,41 @@ which flatters the block coder for Payload in Table~\ref{tab:fullfilms};
 VMAF, which rests on brightness, is not affected and puts Payload at 4.6
 times, in line with the other films.
 
+\paragraph{Newer standard coders.} H.264 is more than twenty years old.
+Table~\ref{tab:coders} sets the block coder with a shared library against
+H.265 and AV1 as well. On these films x265 needs 1 to 20\% less than x264
+at equal PSNR and SVT-AV1 46 to 57\% less, and the distance to the block
+coder grows accordingly: 4.5 to 9.2 times for H.265 and 9 to 17 times for
+AV1 at equal PSNR, 4.7 to 6.3 and 8.0 to 9.9 times at equal VMAF. With the
+film's own library the figures are 3.7 to 7.9 and 7.2 to 14.5 times at
+equal PSNR. An order of magnitude is thus the price, in key size, of
+coding every block that changes with a fixed 24 bits and one of 65
+thousand shapes; what the store offers in return is the subject of
+Section~\ref{sec:exact} and of the discussion.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+& \multicolumn{3}{c}{Equal PSNR} & \multicolumn{3}{c}{Equal SSIM} &
+\multicolumn{3}{c}{Equal VMAF} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+& H.264 & H.265 & AV1 & H.264 & H.265 & AV1 & H.264 & H.265 & AV1 \\
+\midrule
+Tears of Steel & 5.8 & 7.0 & 12.4 & 6.6 & 8.0 & 13.3 & 4.9 & 5.8 & 9.5 \\
+Sintel & 7.1 & 9.2 & 17.2 & 6.7 & 8.7 & 15.0 & 4.8 & 6.3 & 9.8 \\
+Payload & 3.6 & 4.5 & 8.8 & -- & -- & -- & 4.6 & 5.8 & 9.9 \\
+Cosmos Laundromat & 5.5 & 5.9 & 12.8 & 5.0 & 6.1 & 10.9 & 4.1 & 4.7 & 8.0 \\
+\bottomrule
+\end{tabular}
+\caption{Size of the picture key with a shared library as a multiple of
+the size a standard coder needs for the same quality (rate difference over
+the common range): x264 and x265 at the medium preset, SVT-AV1 at preset
+6. A dash: the standard coders do not reach the block coder's SSIM for
+this film.}
+\label{tab:coders}
+\end{table}
+
 \begin{table}[t]
 \centering\small
 \begin{tabular}{llcrrrr}
@@ -1138,7 +1176,8 @@ or state clearly that this comparison is left open. Discuss what the learned
 decoder adds over table lookup.}
 
 \paragraph{Limitations.} Four short films at one resolution; PSNR, SSIM and VMAF as the only measures;
-one machine; H.264 as the only reference coder; no subjective evaluation
+one machine; one encoder and one preset for each reference coder; no
+subjective evaluation
 beyond informal viewing.
 
 \section{Conclusion}

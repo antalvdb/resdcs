@@ -59,7 +59,8 @@ where it would pay: a store of whole components holds each film separately,
 and a film rebuilt from a frozen memory of another film loses quality
 steadily from block to frame, so that fragments large enough to show
 something do not recur across films. With prediction between frames the
-block coder needs 3.6 to 7.1 times the size of H.264. What a store offers in
+block coder needs 3.6 to 7.1 times the size of H.264 and 9 to 17 times
+that of AV1. What a store offers in
 return is memorisation by insertion, without training or interference
 between films, exact if the snippets are kept exactly.\par}
 
@@ -292,7 +293,10 @@ with the shared one: k-means fits squared error, so half or more of a
 fitted library's advantage lies in the measure it was trained on. Against
 x264 the distance is 4.1 to 4.9 times at equal VMAF, and 5.0 to 6.7 times
 at equal SSIM for three films; for Payload x264's half-resolution colour
-caps the SSIM of RGB frames at 0.97, below the block coder's.
+caps the SSIM of RGB frames at 0.97, below the block coder's. Newer
+coders widen the distance: at equal PSNR it is 4.5 to 9.2 times for H.265
+(x265, medium preset) and 9 to 17 times for AV1 (SVT-AV1, preset 6), at
+equal VMAF 4.7 to 6.3 and 8.0 to 9.9 times.
 
 \begin{table}[t]
 \centering\small
@@ -469,7 +473,7 @@ fragments that generalise carry none. Neural tokenisers can be read as a
 way of finding units that are both, by learning a space in which they
 exist; whether such units can be had without a learned representation is
 the question this study leaves open. Limitations: four short films, one
-resolution, PSNR, SSIM and VMAF only, and H.264 as the only reference.
+resolution, PSNR, SSIM and VMAF only, and one encoder setting per reference coder.
 
 \paragraph{Acknowledgements and availability.} Tears of Steel, Sintel and
 Cosmos Laundromat: Blender Foundation, CC BY 3.0. Payload: Stu Willis, CC

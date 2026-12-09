@@ -79,11 +79,16 @@ def main():
                           ("vmaf", "VMAF")):
         def quality(r):
             return to_db(r["ssim"]) if measure == "ssim" else r[measure]
-        reference = defaultdict(list)
-        for r in rows("reference_x264_full.jsonl"):
-            if measure in r:
-                reference[os.path.splitext(r["film"])[0]].append(
-                    (quality(r), r["bytes"] / MB))
+        references = {}
+        for codec in ("x264", "x265", "av1"):
+            name = "reference_%s_full.jsonl" % codec
+            if not os.path.exists(os.path.join(args.results, name)):
+                continue
+            references[codec] = defaultdict(list)
+            for r in rows(name):
+                if measure in r:
+                    references[codec][os.path.splitext(r["film"])[0]].append(
+                        (quality(r), r["bytes"] / MB))
         films = defaultdict(lambda: defaultdict(list))
         for r in rows("full_films.jsonl"):
             if measure in r:
@@ -92,10 +97,14 @@ def main():
                     r["picture_key_bytes"] + r["library_in_key"]) / MB))
         for film, kinds in films.items():
             print("%s (whole film), at equal %s:" % (film, measure.upper()))
-            for kind in ("shared", "joint", "own"):
-                if kind in kinds and film in reference:
-                    show(kind + " against x264",
-                         rate_difference(reference[film], kinds[kind]), unit)
+            for codec, reference in references.items():
+                for kind in ("shared", "joint", "own"):
+                    if kind in kinds and film in reference:
+                        show("%s against %s" % (kind, codec), rate_difference(
+                            reference[film], kinds[kind]), unit)
+                if codec != "x264" and film in reference:
+                    show("%s against x264" % codec, rate_difference(
+                        references["x264"][film], reference[film]), unit)
             for kind in ("joint", "own"):
                 if kind in kinds and "shared" in kinds:
                     show(kind + " against shared",
