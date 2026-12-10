@@ -3,6 +3,8 @@
 #               the open points hidden; check the PDF in arxiv/ before upload
 # make clean
 
+.PHONY: all arxiv overleaf clean
+
 all:
 	latexmk -pdf -interaction=nonstopmode resdcs.tex
 	latexmk -pdf -interaction=nonstopmode resdcs_dcc.tex
