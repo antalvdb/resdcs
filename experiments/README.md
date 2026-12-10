@@ -13,6 +13,7 @@ Results are appended to JSON-lines files in `results/`.
 | `frozen_memory.py` | An unseen film rebuilt from a frozen memory of another film's fragments, at seven fragment sizes; also draws `paper/figures/frozen_memory.png` |
 | `lossless_store.py` | The component store with lossless (PNG) snippets: exact reproduction, a second film added and removed again, and two lossless coders for comparison |
 | `full_films.py` | Whole films coded with a library learned from other films, from the film itself, or from all films together |
+| `test_sequences.py` | Standard test sequences coded with a library learned from films and with a small library of their own, with PSNR, SSIM and VMAF |
 | `speed.py` | Encoding and playback rates of the three coders, measured the same way |
 | `rate_difference.py` | Bjøntegaard rate differences between coders and against x264, x265 and SVT-AV1, on the excerpt and on whole films, at equal PSNR, SSIM and VMAF |
 | `quality.py` | SSIM of two frames and VMAF of two frame streams (used by `full_films.py --ssim --vmaf`, `reference_x264.py` and `frozen_memory.py --ssim`) |

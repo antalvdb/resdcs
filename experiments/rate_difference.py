@@ -75,14 +75,25 @@ def main():
     show("own 8x8, 65536", rate_difference(excerpt["shared 8x8, 65536"],
                                            excerpt["own 8x8, 65536"]))
 
+    compare(args.results, rows, "full_films.jsonl", "reference_%s_full.jsonl",
+            "shared", ("joint", "own"), "whole film")
+    compare(args.results, rows, "test_sequences.jsonl",
+            "reference_%s_sequences.jsonl", "films", ("own",), "test sequence")
+
+
+def compare(results, rows, runs, reference_name, base, others, what):
+    """Rate differences for the runs in one file: every library against
+    the reference coders, and the other libraries against `base`."""
+    if not os.path.exists(os.path.join(results, runs)):
+        return
     for measure, unit in (("psnr", "dB"), ("ssim", "dB of SSIM"),
                           ("vmaf", "VMAF")):
         def quality(r):
             return to_db(r["ssim"]) if measure == "ssim" else r[measure]
         references = {}
         for codec in ("x264", "x265", "av1"):
-            name = "reference_%s_full.jsonl" % codec
-            if not os.path.exists(os.path.join(args.results, name)):
+            name = reference_name % codec
+            if not os.path.exists(os.path.join(results, name)):
                 continue
             references[codec] = defaultdict(list)
             for r in rows(name):
@@ -90,25 +101,25 @@ def main():
                     references[codec][os.path.splitext(r["film"])[0]].append(
                         (quality(r), r["bytes"] / MB))
         films = defaultdict(lambda: defaultdict(list))
-        for r in rows("full_films.jsonl"):
+        for r in rows(runs):
             if measure in r:
                 film, kind = r["label"].split(" | ")
                 films[film][kind].append((quality(r), (
                     r["picture_key_bytes"] + r["library_in_key"]) / MB))
         for film, kinds in films.items():
-            print("%s (whole film), at equal %s:" % (film, measure.upper()))
+            print("%s (%s), at equal %s:" % (film, what, measure.upper()))
             for codec, reference in references.items():
-                for kind in ("shared", "joint", "own"):
+                for kind in (base,) + tuple(others):
                     if kind in kinds and film in reference:
                         show("%s against %s" % (kind, codec), rate_difference(
                             reference[film], kinds[kind]), unit)
                 if codec != "x264" and film in reference:
                     show("%s against x264" % codec, rate_difference(
                         references["x264"][film], reference[film]), unit)
-            for kind in ("joint", "own"):
-                if kind in kinds and "shared" in kinds:
-                    show(kind + " against shared",
-                         rate_difference(kinds["shared"], kinds[kind]), unit)
+            for kind in others:
+                if kind in kinds and base in kinds:
+                    show("%s against %s" % (kind, base),
+                         rate_difference(kinds[base], kinds[kind]), unit)
 
 if __name__ == "__main__":
     main()

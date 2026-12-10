@@ -296,7 +296,14 @@ at equal SSIM for three films; for Payload x264's half-resolution colour
 caps the SSIM of RGB frames at 0.97, below the block coder's. Newer
 coders widen the distance: at equal PSNR it is 4.5 to 9.2 times for H.265
 (x265, medium preset) and 9 to 17 times for AV1 (SVT-AV1, preset 6), at
-equal VMAF 4.7 to 6.3 and 8.0 to 9.9 times.
+equal VMAF 4.7 to 6.3 and 8.0 to 9.9 times. On seven standard 720p
+test sequences~\cite{xiph}, prepared like the films, the film-learned
+library reaches only 25 to 32\dB\ however low the threshold, and the
+distance to H.264 ranges from 3.7 to 13.7 times at equal PSNR (3.0 to 8.4
+at equal VMAF); it is largest for slow pans over detailed scenes, where we
+expect sub-pixel motion compensation to matter most. A 4{,}096-shape library of
+the sequence's own is the longer description for five of the seven: ten
+seconds are too short to repay a library.
 
 \begin{table}[t]
 \centering\small
@@ -472,7 +479,7 @@ fragments that carry meaning do not generalise across films and the
 fragments that generalise carry none. Neural tokenisers can be read as a
 way of finding units that are both, by learning a space in which they
 exist; whether such units can be had without a learned representation is
-the question this study leaves open. Limitations: four short films, one
+the question this study leaves open. Limitations: four short films and seven short test sequences, one
 resolution, PSNR, SSIM and VMAF only, and one encoder setting per reference coder.
 
 \paragraph{Acknowledgements and availability.} Tears of Steel, Sintel and

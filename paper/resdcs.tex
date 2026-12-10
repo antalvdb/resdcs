@@ -341,7 +341,7 @@ for larger pictures than ours, so we use its scores to compare coders on
 the same frames and not as ratings. On whole films two newer standard
 coders are run in the same way as x264: H.265 with x265 \citep{x265} at
 its medium preset, and AV1 with SVT-AV1 \citep{kossentini2020} at preset
-6. \todo{Add standard test sequences.}
+6. Section~\ref{sec:sequences} adds seven standard test sequences.
 
 \subsection{Whole colour components}
 
@@ -797,6 +797,82 @@ this film.}
 \label{tab:coders}
 \end{table}
 
+\subsection{Standard test sequences}
+\label{sec:sequences}
+
+The four films are not what coders are usually measured on. We therefore
+repeat the comparison on seven sequences recorded by Swedish Television
+that are in common use and free of restrictions \citep{haglund2006,xiph}:
+ducks take off, in to tree, old town cross, park joy, mobcal, parkrun and
+shields, all $1280\times 720$ at 50 frames per second. They pass through
+the same preparation as the films, so they are scaled to 680 pixels wide,
+set in a frame of $680\times 550$ with black bars and reduced to 24 frames
+per second, which leaves 240 frames of each; our figures are therefore not
+comparable with published ones for these sequences, only with the standard
+coders run here on the same frames. The block coder uses the library
+learned from the four films, to which every sequence is new, at $\tau$
+from 8 to 128; a second run uses a library of 4{,}096 shapes learned from
+the sequence itself and sent with it (0.2 to 0.3\,MB).
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lccrrrrrrr}
+\toprule
+& \multicolumn{2}{c}{Range reached} & \multicolumn{3}{c}{Equal PSNR} &
+\multicolumn{3}{c}{Equal VMAF} & Own to \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}\cmidrule(lr){7-9}
+& PSNR (dB) & VMAF & H.264 & H.265 & AV1 & H.264 & H.265 & AV1 & films \\
+\midrule
+Ducks take off & 25.3--25.9 & 68--76 & 3.9 & 4.8 & 6.7 & 3.0 & 3.2 & 4.5 & $-19\%$ \\
+In to tree & 30.0--32.0 & 71--89 & 3.7 & 3.8 & 9.0 & 3.7 & 3.3 & 5.9 & $+8\%$ \\
+Mobcal & 27.6--29.1 & 80--89 & 13.7 & 18.1 & 32.0 & 8.4 & 10.9 & 21.5 & $-12\%$ \\
+Old town cross & 28.9--31.0 & 73--88 & 10.3 & 12.0 & 24.5 & 6.9 & 7.4 & 17.0 & $+5\%$ \\
+Park joy & 24.5--25.2 & 74--81 & 5.2 & 5.4 & 9.2 & 3.7 & 3.2 & 5.5 & $+14\%$ \\
+Parkrun & 23.9--25.0 & 77--87 & 11.3 & 12.7 & 29.4 & 5.1 & 5.0 & 10.9 & $+7\%$ \\
+Shields & 27.4--29.3 & 79--92 & 9.4 & 12.7 & 22.4 & 7.0 & 8.9 & 16.4 & $+18\%$ \\
+\bottomrule
+\end{tabular}
+\caption{Standard test sequences coded with the library learned from the
+four films. Range reached: quality at $\tau=128$ and at $\tau=8$. Middle:
+size of the key as a multiple of what a standard coder needs for the same
+quality (rate difference over the common range). Last column: rate
+difference at equal PSNR of a library of 4{,}096 shapes learned from the
+sequence and sent along, against the film library.}
+\label{tab:sequences}
+\end{table}
+
+Table~\ref{tab:sequences} shows two things that the films did not. The
+first is a ceiling. These sequences are sharp and full of fine moving
+detail, and the block coder does not get beyond 25 to 32\dB\ on them
+however low the threshold: at $\tau=8$, 38 to 68\% of all blocks are
+corrected or replaced in every frame, and what remains is the error of the
+best of 65 thousand shapes. Halving the threshold from 16 to 8 adds 3 to
+38\% to the key and less than 0.25\dB. The standard coders have no such
+ceiling: x264 at its highest rate here (rate factor 14) is 5 to 11\dB\
+above the block coder's best. The comparison at equal quality is therefore
+made at the low end of their range, and for ducks take off and park joy
+over less than 1\dB. The second is that the
+distance to the standard coders varies far more than on the films: from
+3.7 to 13.7 times for H.264 at equal PSNR and from 6.7 to 32 times for
+AV1. It is smallest for water and foliage (ducks take off, park joy, in
+to tree) and largest for slow pans over detailed still scenes (mobcal, old
+town cross, shields, parkrun). We attribute this to motion compensation:
+in the first group little can be predicted from the previous frame by any
+coder, and in the second sub-pixel motion lets a standard coder carry
+detail from frame to frame where our whole-pixel copies cannot; we have
+not tested this separately. At equal VMAF the distances are
+smaller, 3.0 to 8.4 times for H.264, as they were on the films.
+
+The library of the sequence's own does not repeat its success on whole
+films. For five of the seven sequences the message is 5 to 18\% longer
+than the key under the film library, although the film library has seen
+nothing like these scenes. Two things changed: the own library has
+4{,}096 shapes instead of 65 thousand, because a larger one would cost more
+than a ten-second key can repay, and even so its 0.25\,MB are 3 to 23\% of
+the message. A library fitted to the material pays when the material is
+long enough to carry it; for a short sequence the library held in common
+is the shorter description, as the two-part code predicts.
+
 \begin{table}[t]
 \centering\small
 \begin{tabular}{llcrrrr}
@@ -1175,7 +1251,7 @@ they come. \todo{Compare at equal token budget with a published tokeniser,
 or state clearly that this comparison is left open. Discuss what the learned
 decoder adds over table lookup.}
 
-\paragraph{Limitations.} Four short films at one resolution; PSNR, SSIM and VMAF as the only measures;
+\paragraph{Limitations.} Four short films and seven ten-second test sequences at one resolution; PSNR, SSIM and VMAF as the only measures;
 one machine; one encoder and one preset for each reference coder; no
 subjective evaluation
 beyond informal viewing.
